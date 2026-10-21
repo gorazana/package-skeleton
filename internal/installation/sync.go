@@ -1,0 +1,244 @@
+package installation
+
+import (
+	"bytes"
+	"fmt"
+	"go/ast"
+	"go/format"
+	"io"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/dave/dst"
+	"github.com/goravel/framework/packages/match"
+	"github.com/goravel/framework/packages/modify"
+	"github.com/goravel/framework/support"
+)
+
+// Goravel's native setup helpers use process-global configured paths. Serialize
+// setup operations and restore those globals before returning to the caller.
+var setupMu sync.Mutex
+
+func (h Host) synchronize(withMigrations, uninstall bool) error {
+	return h.transform(withMigrations, uninstall, true)
+}
+
+func (h Host) transform(withMigrations, uninstall, commit bool) error {
+	setupMu.Lock()
+	defer setupMu.Unlock()
+	p, err := h.inspect(withMigrations, uninstall)
+	if err != nil {
+		return err
+	}
+
+	// Native modifiers may perform several writes. Run them on copies first so
+	// parser, matcher, and alias errors cannot partially rewrite the application.
+	stage, err := os.MkdirTemp(h.root, "."+"package-setup-")
+	if err != nil {
+		return fmt.Errorf("prepare package setup: %w", err)
+	}
+	defer os.RemoveAll(stage)
+	stagePath := func(name string) string {
+		rel, _ := filepath.Rel(h.root, name)
+		return filepath.Join(stage, rel)
+	}
+	for _, file := range p.files {
+		if file.file == nil {
+			continue
+		}
+		name := stagePath(file.name)
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(name, file.data, file.mode); err != nil {
+			return err
+		}
+	}
+
+	previousRelative, previousBootstrap := support.RelativePath, support.Config.Paths.Bootstrap
+	support.RelativePath = stage
+	support.Config.Paths.Bootstrap, _ = filepath.Rel(h.root, h.bootstrap)
+	defer func() {
+		support.RelativePath = previousRelative
+		support.Config.Paths.Bootstrap = previousBootstrap
+	}()
+	if err := applyLocation(p.provider, stagePath(p.provider.source.name), false, uninstall); err != nil {
+		return fmt.Errorf("synchronize provider registration: %w", err)
+	}
+	if p.modern {
+		if err := applyLocation(p.migration, stagePath(p.migration.source.name), true, uninstall); err != nil {
+			return fmt.Errorf("synchronize migration registration: %w", err)
+		}
+	}
+	if err := verifyStage(p, stagePath, uninstall); err != nil {
+		return err
+	}
+	if !commit {
+		return nil
+	}
+
+	// All candidate files are now valid. Use rooted writes to keep configured
+	// targets contained even if a path is changed into an escaping symlink.
+	root, err := os.OpenRoot(h.root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for _, original := range p.files {
+		updated, err := os.ReadFile(stagePath(original.name))
+		if os.IsNotExist(err) && original.file == nil {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if bytes.Equal(updated, original.data) {
+			continue
+		}
+		updated, err = format.Source(updated)
+		if err != nil {
+			return fmt.Errorf("format setup result %s: %w", original.name, err)
+		}
+		rel, _ := filepath.Rel(h.root, original.name)
+		if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
+			return err
+		}
+		file, err := root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, original.mode)
+		if err != nil {
+			return fmt.Errorf("write %s: %w", original.name, err)
+		}
+		_, writeErr := io.Copy(file, bytes.NewReader(updated))
+		closeErr := file.Close()
+		if writeErr != nil {
+			return fmt.Errorf("write %s: %w", original.name, writeErr)
+		}
+		if closeErr != nil {
+			return fmt.Errorf("close %s: %w", original.name, closeErr)
+		}
+	}
+	return nil
+}
+
+func applyLocation(loc location, filename string, migration, uninstall bool) error {
+	for _, choice := range loc.choices {
+		if !choice.present || registrationCount(loc.list, choice) == 0 {
+			continue
+		}
+		var err error
+		switch {
+		case loc.legacy:
+			err = modify.GoFile(filename).Find(match.ProvidersInConfig()).Modify(modify.Unregister(choice.expression())).Apply()
+			if err == nil {
+				err = modify.GoFile(filename).Find(match.Imports()).Modify(modify.RemoveImport(choice.path, choice.alias)).Apply()
+			}
+		case migration:
+			err = modify.UnregisterMigration(choice.importSpec(), choice.expression()).Apply()
+		default:
+			err = modify.UnregisterProvider(choice.importSpec(), choice.expression()).Apply()
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if uninstall || loc.selected < 0 {
+		return nil
+	}
+	choice := loc.choices[loc.selected]
+	switch {
+	case loc.legacy:
+		if err := modify.GoFile(filename).FindOrCreate(match.Imports(), func(node dst.Node) error {
+			// A valid legacy provider list normally imports foundation already.
+			return fmt.Errorf("legacy provider file must have an import block")
+		}).Modify(modify.AddImport(choice.path, choice.alias)).Apply(); err != nil {
+			return err
+		}
+		return modify.GoFile(filename).Find(match.ProvidersInConfig()).Modify(modify.Register(choice.expression())).Apply()
+	case migration:
+		return modify.RegisterMigration(choice.importSpec(), choice.expression()).Apply()
+	default:
+		return modify.RegisterProvider(choice.importSpec(), choice.expression()).Apply()
+	}
+}
+
+func verifyStage(p plan, stagePath func(string) string, uninstall bool) error {
+	provider := p.provider
+	var migration location
+	if p.modern {
+		app, err := readSource(stagePath(p.files[0].name))
+		if err != nil {
+			return err
+		}
+		providers, err := readSource(stagePath(p.files[1].name))
+		if err != nil {
+			return err
+		}
+		migrations, err := readSource(stagePath(p.files[2].name))
+		if err != nil {
+			return err
+		}
+		provider, err = modernLocation(app, providers, "Providers")
+		if err != nil {
+			return err
+		}
+		migration, err = modernLocation(app, migrations, "Migrations")
+		if err != nil {
+			return err
+		}
+	} else {
+		file, err := readSource(stagePath(provider.source.name))
+		if err != nil {
+			return err
+		}
+		provider.source, provider.list = file, legacyProviders(file.file)
+	}
+	if err := verifyLocation(provider, p.provider, uninstall); err != nil {
+		return err
+	}
+	if p.modern {
+		return verifyLocation(migration, p.migration, uninstall)
+	}
+	return nil
+}
+
+func verifyLocation(actual, planned location, uninstall bool) error {
+	actual.choices = append([]registration(nil), planned.choices...)
+	if err := resolveAliases(&actual); err != nil {
+		return err
+	}
+	for i, choice := range actual.choices {
+		want := 0
+		if !uninstall && i == planned.selected {
+			want = 1
+		}
+		if count := registrationCount(actual.list, choice); count != want {
+			return fmt.Errorf("native setup could not synchronize %s in %s: found %d registrations, expected %d; use the standard helper or inline slice and review custom initializers", choice.typeName, planned.source.name, count, want)
+		}
+	}
+	return nil
+}
+
+func registrationCount(list *ast.CompositeLit, choice registration) int {
+	if list == nil || !choice.present {
+		return 0
+	}
+	count := 0
+	for _, elt := range list.Elts {
+		if unary, ok := elt.(*ast.UnaryExpr); ok {
+			elt = unary.X
+		}
+		literal, ok := elt.(*ast.CompositeLit)
+		if !ok {
+			continue
+		}
+		selector, ok := literal.Type.(*ast.SelectorExpr)
+		if !ok {
+			continue
+		}
+		alias, ok := selector.X.(*ast.Ident)
+		if ok && alias.Name == choice.alias && selector.Sel.Name == choice.typeName {
+			count++
+		}
+	}
+	return count
+}

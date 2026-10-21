@@ -1,0 +1,21 @@
+package providers
+
+import (
+	"github.com/goravel/framework/contracts/foundation"
+	skeleton "github.com/elcomware/goravel-package-skeleton"
+)
+
+// SkeletonServiceProvider is owned by this application. Its promoted Boot and
+// Relationship methods preserve native package behavior. Override those methods
+// here when needed, calling the embedded provider to keep its default behavior.
+type SkeletonServiceProvider struct {
+	skeleton.ServiceProvider
+}
+
+func (p *SkeletonServiceProvider) Register(app foundation.Application) {
+	p.ServiceProvider.Register(app)
+	// Register application overrides after the default binding, for example:
+	// app.Singleton(skeleton.Binding, func(app foundation.Application) (any, error) {
+	//     return &YourService{}, nil // implements the package contracts.Service
+	// })
+}

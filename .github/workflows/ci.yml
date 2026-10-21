@@ -1,0 +1,76 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Go ${{ matrix.go }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            go: '1.25.x'
+          - os: ubuntu-latest
+            go: '1.26.x'
+          - os: ubuntu-latest
+            go: stable
+          - os: windows-latest
+            go: stable
+          - os: macos-latest
+            go: stable
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ matrix.go }}
+          cache-dependency-path: |
+            go.sum
+            workbench/go.sum
+      - name: Download module dependencies
+        shell: bash
+        run: |
+          go mod download
+          (cd workbench && go mod download)
+      - name: Check formatting
+        shell: bash
+        run: |
+          files=$(gofmt -l .)
+          if [ -n "$files" ]; then
+            echo "$files"
+            exit 1
+          fi
+      - name: Vet package and workbench
+        shell: bash
+        run: |
+          go vet ./...
+          (cd workbench && go vet ./...)
+      - name: Test package with race detector
+        run: go test -race -count=1 ./...
+      - name: Test native application installation and publishing
+        run: go test -tags=integration -count=1 ./tests/integration
+      - name: Test the real Goravel workbench
+        working-directory: workbench
+        run: go test -race -count=1 ./...
+      - name: Check module files stay tidy
+        shell: bash
+        run: |
+          go mod tidy
+          (cd workbench && go mod tidy)
+          git diff --exit-code -- go.mod go.sum workbench/go.mod workbench/go.sum

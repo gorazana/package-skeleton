@@ -1,0 +1,167 @@
+package commands
+
+import (
+	"bytes"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/goravel/framework/contracts/console"
+	"github.com/goravel/framework/contracts/console/command"
+	"github.com/goravel/framework/support/file"
+
+	"github.com/elcomware/goravel-package-skeleton/internal/installation"
+	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+)
+
+// Publish uses Goravel's vendor:publish command, then synchronizes Go source
+// registrations. It verifies output because native publishing may print an error
+// and return nil. It never runs migrations or removes application resources.
+type Publish struct {
+	signature      string
+	host           installation.Host
+	artisan        console.Artisan
+	withMigrations bool
+}
+
+func NewPublish(signature string, host installation.Host, artisan console.Artisan, withMigrations bool) *Publish {
+	return &Publish{signature: signature, host: host, artisan: artisan, withMigrations: withMigrations}
+}
+
+func (c *Publish) Signature() string { return c.signature }
+func (*Publish) Description() string {
+	return "Publish package resources and wire application overrides using Goravel"
+}
+func (*Publish) Extend() command.Extend {
+	return command.Extend{Flags: []command.Flag{
+		&command.StringFlag{Name: "tag", Value: "config", Usage: "config, provider, stubs, migrations, or all"},
+		&command.BoolFlag{Name: "force", Usage: "Explicitly overwrite existing published files"},
+	}}
+}
+
+func (c *Publish) Handle(ctx console.Context) error {
+	tags, err := publicationTags(ctx.Option("tag"), c.withMigrations)
+	if err != nil {
+		return err
+	}
+	if c.artisan == nil {
+		return fmt.Errorf("Goravel Artisan is unavailable")
+	}
+	if err := c.host.Validate(); err != nil {
+		return err
+	}
+	for _, tag := range tags {
+		if tag == "migrations" {
+			if err := c.host.ValidateMigrations(); err != nil {
+				return err
+			}
+		}
+	}
+	groups := c.host.Groups()
+	expected := map[string][]byte{}
+	preserved := map[string][]byte{}
+	for _, tag := range tags {
+		for source, target := range groups[tag] {
+			if err := checkPublishTarget(target); err != nil {
+				return err
+			}
+			content, err := file.GetPackageContent(metadata.Module, source)
+			if err != nil {
+				return fmt.Errorf("read publishable resource %s: %w", source, err)
+			}
+			expected[target] = []byte(content)
+			if !ctx.OptionBool("force") {
+				current, err := os.ReadFile(target)
+				if err == nil {
+					preserved[target] = current
+				} else if !os.IsNotExist(err) {
+					return err
+				}
+			}
+		}
+	}
+	for _, tag := range tags {
+		args := []string{"goravel", "artisan", "vendor:publish", "--package", metadata.Module, "--tag", metadata.Name + "-" + tag}
+		if ctx.OptionBool("force") {
+			args = append(args, "--force")
+		}
+		if err := c.artisan.Run(args, false); err != nil {
+			return fmt.Errorf("publish %s: %w", tag, err)
+		}
+	}
+	for target, want := range expected {
+		if before, ok := preserved[target]; ok {
+			want = before
+		}
+		got, err := os.ReadFile(target)
+		if err != nil {
+			return fmt.Errorf("publication did not produce %s: %w", target, err)
+		}
+		if !bytes.Equal(got, want) {
+			return fmt.Errorf("publication verification failed for %s", target)
+		}
+	}
+	if err := c.host.Sync(c.withMigrations); err != nil {
+		return fmt.Errorf("resources published; Go registration needs repair: %w", err)
+	}
+	ctx.Success("Resources published and registrations synchronized. Rebuild the application to load Go configuration, providers or migrations. No migrations were executed.")
+	return nil
+}
+
+func publicationTags(tag string, withMigrations bool) ([]string, error) {
+	tag = strings.TrimPrefix(tag, metadata.Name+"-")
+	if tag == "" {
+		tag = "config"
+	}
+	if tag == "all" {
+		tags := []string{"config", "provider", "stubs"}
+		if withMigrations {
+			tags = append(tags, "migrations")
+		}
+		return tags, nil
+	}
+	switch tag {
+	case "config", "provider", "stubs", "migrations":
+		return []string{tag}, nil
+	default:
+		return nil, fmt.Errorf("unknown resource tag %q; choose config, provider, stubs, migrations or all", tag)
+	}
+}
+
+// Reject symlinks and non-files before passing paths to the native publisher,
+// which follows filesystem links. Deliberately configured absolute paths work.
+func checkPublishTarget(target string) error {
+	abs, err := filepath.Abs(target)
+	if err != nil {
+		return err
+	}
+	var paths []string
+	for p := abs; ; p = filepath.Dir(p) {
+		paths = append(paths, p)
+		if filepath.Dir(p) == p {
+			break
+		}
+	}
+	sort.Slice(paths, func(i, j int) bool { return len(paths[i]) < len(paths[j]) })
+	for _, p := range paths {
+		info, err := os.Lstat(p)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("inspect publication path %s: %w", p, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("refusing symlink in publication path %s", p)
+		}
+		if p == abs && !info.Mode().IsRegular() {
+			return fmt.Errorf("publication target %s must be a regular file", p)
+		}
+		if p != abs && !info.IsDir() {
+			return fmt.Errorf("publication parent %s must be a directory", p)
+		}
+	}
+	return nil
+}

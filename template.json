@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "source": {
+    "module": "github.com/elcomware/goravel-package-skeleton",
+    "package": "skeleton",
+    "provider": "SkeletonServiceProvider"
+  },
+  "defaults": {
+    "description": "A configurable native Goravel package.",
+    "author": "Elcomware"
+  },
+  "entries": [
+    {
+      "source": "go.mod"
+    },
+    {
+      "source": "go.sum"
+    },
+    {
+      "source": "options.go"
+    },
+    {
+      "source": "options_test.go"
+    },
+    {
+      "source": "service.go"
+    },
+    {
+      "source": "service_test.go"
+    },
+    {
+      "source": "service_provider.go"
+    },
+    {
+      "source": "service_provider_test.go"
+    },
+    {
+      "source": "LICENSE"
+    },
+    {
+      "source": "CONTRIBUTING.md"
+    },
+    {
+      "source": "SECURITY.md"
+    },
+    {
+      "source": "CHANGELOG.md"
+    },
+    {
+      "source": ".gitignore"
+    },
+    {
+      "source": "Makefile"
+    },
+    {
+      "source": "contracts"
+    },
+    {
+      "source": "commands"
+    },
+    {
+      "source": "database"
+    },
+    {
+      "source": "resources"
+    },
+    {
+      "source": "setup"
+    },
+    {
+      "source": "internal/metadata"
+    },
+    {
+      "source": "internal/installation"
+    },
+    {
+      "source": "internal/resources"
+    },
+    {
+      "source": "tests/integration"
+    },
+    {
+      "source": ".github"
+    },
+    {
+      "source": "workbench"
+    },
+    {
+      "source": "docs/CONFIGURATION.md"
+    },
+    {
+      "source": "docs/PUBLISHING.md"
+    },
+    {
+      "source": "docs/EXTENDING.md"
+    },
+    {
+      "source": "docs/TESTING.md"
+    },
+    {
+      "source": "docs/RELEASING.md"
+    },
+    {
+      "source": "docs/INERTIA.md"
+    },
+    {
+      "source": "README.package.md",
+      "target": "README.md"
+    }
+  ]
+}

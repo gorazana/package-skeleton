@@ -1,0 +1,121 @@
+package generation_test
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+)
+
+// Exercise the actual CLI and complete reviewed manifest. The output excludes
+// this test and the generator, so testing the generated module cannot recurse.
+func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
+	if testing.Short() {
+		t.Skip("complete generated-package acceptance matrix; run without -short")
+	}
+	_, current, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("cannot locate the template repository")
+	}
+	source, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(current), "../.."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, profile := range []struct {
+		name, module, pkg string
+		migrations        bool
+	}{
+		{"defaults", "example.com/acme/parcel", "parcel", false},
+		{"major_version_and_migrations", "example.com/acme/skeleton-tools/v2", "parcel_kit", true},
+	} {
+		t.Run(profile.name, func(t *testing.T) {
+			parent, err := filepath.EvalSymlinks(t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			output := filepath.Join(parent, "generated package")
+			metadataBefore := read(t, source, "internal/metadata/metadata.go")
+			args := []string{"run", "./cmd/configure", "--module", profile.module, "--package", profile.pkg, "--output", output, "--description", "Generated acceptance package", "--author", "Acceptance author"}
+			if profile.migrations {
+				args = append(args, "--with-migrations")
+			}
+			var report scaffold.Result
+			if err := json.Unmarshal([]byte(goCommand(t, source, args...)), &report); err != nil {
+				t.Fatalf("CLI result is not JSON: %v", err)
+			}
+			if report.Module != profile.module || report.Package != profile.pkg || report.WithMigrations != profile.migrations || report.DryRun {
+				t.Fatalf("incorrect generation report: %+v", report)
+			}
+			if read(t, source, "internal/metadata/metadata.go") != metadataBefore {
+				t.Fatal("generation changed template metadata")
+			}
+			for _, name := range []string{
+				"README.md", "LICENSE", "go.mod", "go.sum", "setup/setup.go",
+				"resources/publish/config.go.stub", "resources/publish/provider.go.stub",
+				"tests/integration/host_test.go", ".github/workflows/ci.yml",
+				".github/dependabot.yml", "workbench/go.mod", "workbench/go.sum",
+				"workbench/main.go", "workbench/.env.example", "workbench/workbench_test.go",
+				"workbench/config/" + profile.pkg + ".go",
+				"database/migrations/create_" + profile.pkg + "_records.go",
+			} {
+				read(t, output, name)
+			}
+			for _, name := range []string{"template.json", "README.package.md", "cmd/configure", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
+				if _, err := os.Lstat(filepath.Join(output, filepath.FromSlash(name))); !os.IsNotExist(err) {
+					t.Errorf("authoring or runtime path was emitted: %s (%v)", name, err)
+				}
+			}
+			for _, name := range report.Files {
+				if strings.Contains(read(t, output, name), "github.com/elcomware/goravel-package-skeleton") {
+					t.Errorf("original module remains in %s", name)
+				}
+			}
+			if got := read(t, output, "README.md"); !strings.Contains(got, "Generated acceptance package") || !strings.Contains(got, "Acceptance author") {
+				t.Fatal("generated README does not contain configured metadata")
+			}
+			goCommand(t, output, "test", "-mod=readonly", "-count=1", "./...")
+			goCommand(t, output, "vet", "-mod=readonly", "./...")
+			goCommand(t, output, "test", "-mod=readonly", "-tags=integration", "-count=1", "./tests/integration")
+			workbench := filepath.Join(output, "workbench")
+			goCommand(t, workbench, "test", "-mod=readonly", "-count=1", "./...")
+			goCommand(t, workbench, "vet", "-mod=readonly", "./...")
+		})
+	}
+}
+
+func goCommand(t *testing.T, directory string, args ...string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if runtime.GOOS == "windows" {
+		goBin += ".exe"
+	}
+	cmd := exec.CommandContext(ctx, goBin, args...)
+	cmd.Dir = directory
+	// Disposable copies have no VCS identity. Do not let Go discover an unrelated
+	// repository above the operating system's temporary directory.
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -buildvcs=false"), "PATH="+filepath.Dir(goBin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Logf("%s: go %s", filepath.Base(directory), strings.Join(args, " "))
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go %s failed: %v\n%s", strings.Join(args, " "), err, output)
+	}
+	return string(output)
+}
+
+func read(t *testing.T, root, name string) string {
+	t.Helper()
+	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatalf("read %s: %v", name, err)
+	}
+	return string(content)
+}

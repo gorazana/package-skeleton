@@ -1,0 +1,36 @@
+# Building a real Goravel package
+
+Replace the greeting example with your package's domain service while keeping the native integration boundary. Keep `contracts.Service` narrow enough for application substitution. Bind implementations during `ServiceProvider.Register`; register commands, resources, routes or other integrations during Boot, after dependencies are registered.
+
+## Framework facilities first
+
+| Need | Native Goravel facility |
+| --- | --- |
+| Service lifecycle and dependency ordering | ServiceProvider and optional Relationship |
+| Dependencies and application replacements | Container Bind, Singleton, Instance and Make |
+| Console commands | contracts/console.Command and app.Commands |
+| Package installation | setup command, packages.Setup and packages/modify |
+| Config and environment | Goravel Config with explicit per-key defaults |
+| Published assets | app.Publishes and vendor:publish with named groups |
+| Schema changes | schema.Migration and native migration registration/execution |
+| Persistence | ORM/query builder plus the application's chosen database adapter |
+| Web behavior | Route/controller/middleware contracts and the host's HTTP driver |
+| Files, queues, mail and cache | Goravel facades/contracts and their selected drivers |
+| Background lifecycle | Optional provider Runners with graceful Shutdown |
+| Testing | Go testing, Goravel test APIs and an actual consuming workbench |
+
+Declare only dependencies a package actually uses. A relationship declaration orders available providers; it does not install a missing Schema, Route, Session or external driver automatically. Document installation requirements and fail clearly when a required facility is missing.
+
+## Familiar structure
+
+The small template keeps only needed directories. A larger extension can add conventional `app/models`, `app/actions`, `app/services`, `app/http/controllers`, `app/http/requests`, `app/http/middleware`, `routes`, `database/seeders`, `database/factories`, and `resources` directories as it gains those responsibilities. Keep the root service provider and setup entry point easy to find.
+
+For route-enabled packages, expose route enablement, prefix and middleware configuration. Use the application's authentication/authorization and chosen HTTP driver. Keep public endpoints opt-in when the package is primarily administrative. For HTTP clients, accept context and configure timeout/retry behavior through package options and Goravel's native client where applicable.
+
+For additional stubs, add bundled files under `internal/resources/stubs`, publish them in a named group and read them through the same application-first loader. For static web assets, use package-specific publication destinations and document build/upgrade behavior. For translations or views, use the framework's supported lookup facilities; do not promise Laravel's exact namespace/override semantics without an integration test.
+
+## Workbench discipline
+
+The workbench is the consumer of the extension. Keep package code in the parent module and application setup in the workbench. Add the framework facilities a package needs to the workbench, then exercise real workflows there. Avoid growing the skeleton into a complete business application.
+
+The current host is deliberately minimal: native config/bootstrap, official Gin HTTP and SQLite migration exercises. An Inertia page, queue worker or provider sandbox should be an intentional optional extension with its own dependency and test requirements. A reusable `goravel-workbench` package can be extracted after multiple packages demonstrate the same hosting requirements.

@@ -1,0 +1,11 @@
+# Contributing
+
+Use the declared Go toolchain floor or a supported newer release. Start with `go mod download` and `make verify`; the workbench is a separate module and downloads its own dependencies. Keep package changes in the root module and use the workbench as the consuming application.
+
+Changes to package behavior need observable tests. Installation or publication changes also need a real host compilation check. Generator changes must generate a different module/package name and verify that output, including its workbench. Do not treat mocked provider tests as application E2E.
+
+Keep native Goravel integration explicit: Register binds services; Boot loads resources/commands. Use the framework's existing installer, publishing and AST APIs. Preserve user-published files by default, use named groups, and keep migrations separate from publication. Avoid hidden global application state in package services.
+
+Run `go mod tidy` in both modules after dependency changes. Commit both go.sum files. Keep code gofmt-clean and run `go vet` and race tests. Document compatibility changes and externally visible behavior in CHANGELOG.md.
+
+Open a focused pull request explaining the problem, resulting behavior and validation. Dependency update pull requests require review; updates are not automatically merged.
