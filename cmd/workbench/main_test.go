@@ -51,12 +51,22 @@ func TestExecuteCommandPreservesDirectoryEnvironmentAndStreams(t *testing.T) {
 	if err := executeCommand(context.Background(), cmd); err != nil {
 		t.Fatalf("execute: %v: %s", err, stderr.String())
 	}
-	wantDirectory, err := filepath.EvalSymlinks(directory)
+	gotDirectory, remainingOutput, ok := strings.Cut(stdout.String(), "\n")
+	if !ok || remainingOutput != "preserved\ntest input" || stderr.String() != "test error output" {
+		t.Fatalf("unexpected command streams: stdout %q, stderr %q", stdout.String(), stderr.String())
+	}
+	wantDirectory, err := os.Stat(directory)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if stdout.String() != wantDirectory+"\npreserved\ntest input" || stderr.String() != "test error output" {
-		t.Fatalf("unexpected command streams: stdout %q, stderr %q", stdout.String(), stderr.String())
+	actualDirectory, err := os.Stat(gotDirectory)
+	if err != nil {
+		t.Fatalf("inspect child working directory %q: %v", gotDirectory, err)
+	}
+	// Windows can report an 8.3 short path, while macOS can resolve a temporary
+	// directory through a symlink. Compare directory identity, not its spelling.
+	if !os.SameFile(wantDirectory, actualDirectory) {
+		t.Fatalf("child working directory %q is not the requested directory %q", gotDirectory, directory)
 	}
 }
 
