@@ -14,13 +14,51 @@ publish and edit configuration or providers, and override individual bundled stu
 - Goravel framework v1.18.0 for the verified baseline.
 - A Goravel host application for installation and Artisan commands.
 
+On Linux, the `make verify` race-detector checks also need cgo enabled and a C
+compiler such as GCC or Clang.
+
 The included workbench is a separate, runnable Goravel module with a local module
 replacement pointing at this package. Optional Inertia integration has its own
 requirements; see [Inertia](docs/INERTIA.md).
 
+## Start developing this package
+
+If you just generated this directory, its module, Go package, setup references,
+configuration names, commands, providers, migrations and workbench already use
+your chosen identity. Open this directory in your editor and develop the package
+here. The greeting service is starter behavior to replace with your own features.
+
+You can run the included Goravel application before creating a GitHub repository
+or publishing a release. The workbench imports this package using
+`replace {{MODULE}} => ..`, so it uses the parent package source on the next build.
+From the package root:
+
+```sh
+cd workbench
+cp .env.example .env
+go mod download
+go run . artisan key:generate
+go run . artisan skeleton:greet Ada
+go run .
+```
+
+The command prints `Hello, Ada!`. With the server running, open
+`http://127.0.0.1:3000/skeleton?name=Ada` to exercise the package through HTTP.
+Stop it with Ctrl-C, edit the package source, then run it again.
+
+The workbench includes the real Goravel framework, an HTTP route and optional
+SQLite migrations. See [workbench documentation](workbench/README.md) for
+configuration, publishing and integration checks, and [Extending the package](docs/EXTENDING.md)
+for where to implement your functionality.
+
+From this package's root, `make verify` runs the combined package and workbench
+checks. Generation does not initialize Git or create a remote repository; commit
+this directory into its own repository when you are ready to publish it.
+
 ## Install into a Goravel application
 
-From the host application root:
+After this module is available from its repository, run these commands from a
+consuming Goravel application's root:
 
 ```sh
 go get {{MODULE}}
@@ -93,25 +131,6 @@ Bundled example migration registration enabled at generation: **{{MIGRATIONS}}**
 Explicitly publishing the migration opts into its registration even when the bundled
 profile is disabled. The package's install and publish commands never run migrations.
 Review any migration before executing it through the host's normal database workflow.
-
-## Develop in the workbench
-
-The workbench imports this package using `replace {{MODULE}} => ..`, so changes to
-the parent package are used directly. From the package root:
-
-```sh
-cd workbench
-cp .env.example .env
-go mod download
-go run . artisan key:generate
-go run . artisan list
-go run . artisan skeleton:greet Ada
-go run .
-```
-
-The workbench includes a real Goravel HTTP route and an optional SQLite development
-path. See [workbench documentation](workbench/README.md) for its configuration,
-server address, endpoint, database setup, and integration checks.
 
 ## Verify and maintain
 
