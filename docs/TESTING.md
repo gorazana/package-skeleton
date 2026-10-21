@@ -50,8 +50,14 @@ acceptance covers both in-place initialization and separate-directory generation
 
 The retained `workbench/cmd/workbench` command has separate tests for dependency/build failures, environment
 creation, missing-key initialization and repeat setup without replacing existing
-settings. These command tests complement the native HTTP and SQLite integration
-tests; they do not replace a real application boot.
+settings. Its live-reload regression runs the actual Air executable against an HTTP
+application in two local Go modules. It edits package code, application code, `.env`,
+and a view; verifies compile-error recovery and runtime-output exclusions; and checks
+that cancellation releases the listener. These tests complement the native Goravel
+HTTP and SQLite integration tests.
+
+The workbench CI script also downloads and checks the isolated `workbench/tools`
+module. Keep that module's go.mod and go.sum tidy when updating development tools.
 
 ## Environment limits
 

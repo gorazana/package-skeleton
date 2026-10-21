@@ -12,7 +12,10 @@ export GOWORK=off
 # before its author has initialized Git or committed the module files.
 verification_directory="$(mktemp -d)"
 trap 'rm -rf "$verification_directory"' EXIT
-cp go.mod go.sum "$verification_directory/"
+for module_file in go.mod go.sum tools/go.mod tools/go.sum; do
+  mkdir -p "$verification_directory/$(dirname "$module_file")"
+  cp "$module_file" "$verification_directory/$module_file"
+done
 
 formatting="$("$gofmt_command" -l .)"
 if [[ -n "$formatting" ]]; then
@@ -22,12 +25,14 @@ if [[ -n "$formatting" ]]; then
 fi
 
 "$go_command" mod download
+"$go_command" -C tools mod download
 "$go_command" vet ./...
 "$go_command" test -race -count=1 ./...
 "$go_command" mod tidy
+"$go_command" -C tools mod tidy
 
 module_files_changed=0
-for module_file in go.mod go.sum; do
+for module_file in go.mod go.sum tools/go.mod tools/go.sum; do
   if ! cmp -s "$verification_directory/$module_file" "$module_file"; then
     printf 'Workbench %s changed during verification. Review and commit the tidy result.\n' "$module_file" >&2
     diff -u "$verification_directory/$module_file" "$module_file" || true

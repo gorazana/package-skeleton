@@ -29,7 +29,8 @@
       "source": "SECURITY.md"
     },
     {
-      "source": "CHANGELOG.md"
+      "source": "docs/CHANGELOG.package.md",
+      "target": "CHANGELOG.md"
     },
     {
       "source": ".gitignore"
@@ -126,6 +127,8 @@
   "cleanup": [
     "README.md",
     "README.package.md",
+    "CHANGELOG.md",
+    "docs/CHANGELOG.package.md",
     "template.json",
     "cmd/configure",
     "internal/scaffold",

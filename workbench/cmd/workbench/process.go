@@ -14,15 +14,9 @@ func executeCommand(ctx context.Context, invocation command) error {
 	cmd := exec.CommandContext(ctx, invocation.name, invocation.args...)
 	cmd.Dir, cmd.Env = invocation.dir, invocation.env
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = invocation.stdin, invocation.stdout, invocation.stderr
-	// The native server is the direct child, so cancellation cannot strand the
-	// application behind a `go run` parent. Give Goravel a chance to shut down;
-	// Windows does not support Process.Signal(os.Interrupt), so kill there.
-	cmd.Cancel = func() error {
-		if err := cmd.Process.Signal(os.Interrupt); err != nil {
-			return cmd.Process.Kill()
-		}
-		return nil
-	}
+	// Run native executables directly, including Air, so cancellation reaches
+	// the supervisor. Windows needs tree termination because Interrupt is absent.
+	cmd.Cancel = func() error { return stopCommand(cmd) }
 	cmd.WaitDelay = 5 * time.Second
 	err := cmd.Run()
 	if ctx.Err() != nil {

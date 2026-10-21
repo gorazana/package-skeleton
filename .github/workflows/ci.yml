@@ -43,6 +43,7 @@ jobs:
           cache-dependency-path: |
             go.sum
             workbench/go.sum
+            workbench/tools/go.sum
       - name: Download package dependencies
         shell: bash
         run: go mod download

@@ -14,7 +14,7 @@ From this package's root:
 go run -C workbench ./cmd/workbench serve
 ```
 
-The command installs dependencies, prepares the environment and application key, and starts the included Goravel app. Existing settings are preserved. Open [http://127.0.0.1:3000/skeleton?name=Ada](http://127.0.0.1:3000/skeleton?name=Ada) for `{"message":"Hello, Ada!"}`. Stop with Ctrl-C and run again after editing to rebuild. Use `setup` instead of `serve` to prepare without starting.
+The command prepares dependencies, the environment and application key, and starts Goravel with Air live reload. Existing settings are preserved. Open [http://127.0.0.1:3000/skeleton?name=Ada](http://127.0.0.1:3000/skeleton?name=Ada) for `{"message":"Hello, Ada!"}`. Save package or workbench changes, wait for the rebuild, then refresh the browser. Air is prepared automatically. Stop with Ctrl-C. Use `setup` to prepare without starting, or `serve --no-watch` to build and run once.
 
 The workbench already uses this package through a local module replacement. It also enables the package-owned `/skeleton/greet` endpoint; other consuming applications opt into package routes through `skeleton.routes.enabled`. Its route, controller, application service, facade wrapper, and ORM model are working examples. See [the workbench guide](workbench/README.md).
 

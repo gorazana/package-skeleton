@@ -55,13 +55,13 @@ From the package root:
 go run -C workbench ./cmd/workbench serve
 ```
 
-This prepares dependencies, creates the workbench environment, generates a missing application key, and starts Goravel. Existing settings and keys are preserved. Open [http://127.0.0.1:3000/example?name=Ada](http://127.0.0.1:3000/example?name=Ada) to see:
+This prepares dependencies, creates the workbench environment, generates a missing application key, and starts Goravel with Air live reload. Existing settings and keys are preserved. Open [http://127.0.0.1:3000/example?name=Ada](http://127.0.0.1:3000/example?name=Ada) to see:
 
 ```json
 {"message":"Hello, Ada!"}
 ```
 
-The route uses your Go identifier: `example` gives `/example`. Stop with Ctrl-C; run the same command after editing to rebuild. Use `setup` instead of `serve` to prepare the application without starting it.
+The route uses your Go identifier: `example` gives `/example`. Save package or workbench changes, wait for the rebuild, then refresh the browser. Air is prepared automatically. Stop with Ctrl-C. Use `setup` to prepare without starting, or `serve --no-watch` to build and run once.
 
 ## Optional initializer flags
 

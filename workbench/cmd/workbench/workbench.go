@@ -35,8 +35,9 @@ func (a application) run(ctx context.Context, args []string) int {
 		a.help()
 		return 0
 	}
-	if len(args) != 1 || (args[0] != "setup" && args[0] != "install" && args[0] != "serve") {
-		fmt.Fprintln(a.stderr, "workbench: choose setup, install, or serve")
+	noWatch := len(args) == 2 && args[0] == "serve" && args[1] == "--no-watch"
+	if !noWatch && (len(args) != 1 || (args[0] != "setup" && args[0] != "install" && args[0] != "serve")) {
+		fmt.Fprintln(a.stderr, "workbench: choose setup, install, or serve [--no-watch]")
 		a.help()
 		return 2
 	}
@@ -47,6 +48,12 @@ func (a application) run(ctx context.Context, args []string) int {
 	}
 	a.message("Workbench is ready.", "32")
 	if args[0] == "serve" {
+		if !noWatch {
+			if err := a.serveWatch(ctx); err != nil {
+				return a.fail(err)
+			}
+			return 0
+		}
 		binary, err := program.build(ctx)
 		if err == nil {
 			a.message("Starting the Goravel workbench. Press Ctrl+C to stop.", "1;36")
@@ -73,9 +80,10 @@ func (a application) help() {
 	fmt.Fprintln(a.stdout, "\nRun from your package root:")
 	fmt.Fprintln(a.stdout, "  go run -C workbench ./cmd/workbench serve")
 	fmt.Fprintln(a.stdout, "\nOr run inside workbench/:")
-	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench serve    Prepare and start the workbench")
-	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench setup    Prepare dependencies, .env, and APP_KEY")
-	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench install  Alias for setup")
+	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench serve             Prepare, watch, and rebuild with Air")
+	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench serve --no-watch  Build and run once")
+	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench setup             Prepare dependencies, .env, and APP_KEY")
+	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench install           Alias for setup")
 	fmt.Fprintln(a.stdout, "\nExisting environment settings and application keys are preserved.")
 }
 

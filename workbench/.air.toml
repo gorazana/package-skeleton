@@ -1,0 +1,55 @@
+# Start with: go run ./cmd/workbench serve (from workbench/).
+# Watch the parent package, but build and run from the application directory.
+root = ".."
+tmp_dir = "workbench/build/air"
+env_files = [] # Goravel loads .env on every application start.
+
+[build]
+cmd = "go build -o ./build/air/workbench ."
+entrypoint = ["./workbench/build/air/workbench"]
+# A relative run command keeps project-directory characters out of the shell.
+full_bin = "./build/air/workbench"
+include_ext = ["go", "mod", "sum", "tpl", "tmpl", "html", "htm", "stub", "json", "yaml", "yml", "toml", "env"]
+include_file = ["workbench/.env"]
+# Air 1.67 compares nested exclusions with native OS separators. Keep both
+# spellings so runtime output and dependencies stay excluded on Windows too.
+exclude_dir = [
+  ".git", ".worktrees", ".idea", ".vscode", "build", "dist", "vendor", "node_modules", "docs", "tests",
+  "cmd/configure", 'cmd\configure',
+  "internal/scaffold", 'internal\scaffold',
+  "workbench/build", 'workbench\build',
+  "workbench/tools", 'workbench\tools',
+  "workbench/storage", 'workbench\storage',
+  "workbench/vendor", 'workbench\vendor',
+  "workbench/node_modules", 'workbench\node_modules',
+  "resources/frontend/node_modules", 'resources\frontend\node_modules',
+  "workbench/resources/frontend/node_modules", 'workbench\resources\frontend\node_modules',
+  "resources/frontend/dist", 'resources\frontend\dist',
+  "workbench/resources/frontend/dist", 'workbench\resources\frontend\dist',
+]
+exclude_regex = ["_test\\.go$"]
+exclude_unchanged = true
+follow_symlink = false
+delay = 300
+stop_on_error = true
+send_interrupt = true
+kill_delay = "1s"
+log = "build-errors.log"
+
+[build.windows]
+cmd = "go build -o ./build/air/workbench.exe ."
+entrypoint = ["./workbench/build/air/workbench.exe"]
+full_bin = '.\build\air\workbench.exe'
+
+[log]
+time = false
+
+[misc]
+clean_on_exit = true
+startup_banner = ""
+
+[screen]
+clear_on_rebuild = false
+
+[proxy]
+enabled = false

@@ -274,7 +274,7 @@ func TestSetupVerifiesNativeKeyGenerationActuallyChangedTheFile(t *testing.T) {
 	}
 }
 
-func TestServePreparesThenRunsNativeApplication(t *testing.T) {
+func TestServeWithoutWatchPreparesThenRunsNativeApplication(t *testing.T) {
 	for _, hasKey := range []bool{false, true} {
 		t.Run(fmt.Sprintf("existing_key_%t", hasKey), func(t *testing.T) {
 			root := fixture(t, "APP_KEY=\n")
@@ -290,7 +290,7 @@ func TestServePreparesThenRunsNativeApplication(t *testing.T) {
 				}
 				return nil
 			})
-			if code := app.run(context.Background(), []string{"serve"}); code != 0 {
+			if code := app.run(context.Background(), []string{"serve", "--no-watch"}); code != 0 {
 				t.Fatalf("serve exit = %d: %s", code, output.String())
 			}
 			want := [][]string{{"mod", "download"}, {"mod", "download"}, {"build", "-o", "<binary>", "."}}
@@ -319,7 +319,7 @@ func TestFailuresStopBeforeLaterCommandsAndIncludeWorkingDirectory(t *testing.T)
 				}
 				return nil
 			})
-			if code := app.run(context.Background(), []string{"serve"}); code != 1 {
+			if code := app.run(context.Background(), []string{"serve", "--no-watch"}); code != 1 {
 				t.Fatalf("serve exit = %d after failed command; want 1: %s", code, output.String())
 			}
 			if len(calls) != failedStep+1 {
@@ -346,6 +346,7 @@ func TestHelpAndInvalidArgumentsDoNotPrepareAnything(t *testing.T) {
 	}{
 		{nil, 0}, {[]string{"--help"}, 0}, {[]string{"-h"}, 0}, {[]string{"help"}, 0},
 		{[]string{"unknown"}, 2}, {[]string{"serve", "unexpected"}, 2},
+		{[]string{"setup", "--no-watch"}, 2}, {[]string{"serve", "--no-watch", "unexpected"}, 2},
 	} {
 		t.Run(strings.Join(example.args, "_"), func(t *testing.T) {
 			var output bytes.Buffer

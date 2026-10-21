@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 — 2026-10-21
+
 - Native Goravel 1.18 extension skeleton with configurable provider/service integration.
 - Named publication groups, application resource precedence and non-destructive removal of registrations.
 - A safe package authoring CLI and a real Goravel development workbench.
@@ -18,3 +20,4 @@
 - Editable configuration and bundled stubs organized in `config/` and `resources/`, with environment-backed scalar settings and typed route middleware.
 - Separate unit, feature, native end-to-end, and workbench tests; architecture and frontend guides for larger packages.
 - Exact root provider identities and distinct published provider names for generated identifiers containing underscores; invalid nil middleware is rejected during configuration.
+- Automatic Air rebuilds for package and workbench changes through the existing `serve` command, with pinned Go 1.25-compatible development tooling, compile-error recovery, and `serve --no-watch` for a single run.

@@ -66,13 +66,17 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			if read(t, source, "internal/metadata/metadata.go") != metadataBefore {
 				t.Fatal("generation changed template metadata")
 			}
+			if got := read(t, output, "CHANGELOG.md"); got != "# Changelog\n\n## Unreleased\n" {
+				t.Fatalf("generated package inherited release history or changed its fresh changelog: %q", got)
+			}
 			for _, name := range []string{
-				"README.md", "LICENSE", "go.mod", "go.sum", "setup/setup.go", ".gitattributes",
+				"README.md", "LICENSE", "CHANGELOG.md", "go.mod", "go.sum", "setup/setup.go", ".gitattributes",
 				"package.go", "app/services/service.go", "app/providers/service_provider.go",
 				"config/options.go", "routes/web.go", "resources/embed.go", "resources/stubs/greeting.stub",
 				"app/models/" + profile.pkg + "_record.go",
 				"facades/" + profile.pkg + ".go", "app/console/commands/greet.go",
 				"workbench/cmd/workbench/main.go", "workbench/ci/verify.sh", "workbench/Makefile",
+				"workbench/.air.toml", "workbench/tools/go.mod", "workbench/tools/go.sum",
 				"config/" + profile.pkg + ".go.stub", "resources/publish/provider.go.stub",
 				"tests/e2e/host_test.go", ".github/workflows/ci.yml",
 				".github/dependabot.yml", "workbench/go.mod", "workbench/go.sum",
@@ -87,7 +91,7 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			} {
 				read(t, output, name)
 			}
-			for _, name := range []string{"template.json", "README.package.md", "cmd/configure", "cmd/workbench", "commands", "console", "service.go", "options.go", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
+			for _, name := range []string{"template.json", "README.package.md", "docs/CHANGELOG.package.md", "cmd/configure", "cmd/workbench", "commands", "console", "service.go", "options.go", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
 				if _, err := os.Lstat(filepath.Join(output, filepath.FromSlash(name))); !os.IsNotExist(err) {
 					t.Errorf("authoring or runtime path was emitted: %s (%v)", name, err)
 				}
@@ -128,7 +132,7 @@ func copyTemplate(t *testing.T, source, destination string) {
 		}
 		slash := filepath.ToSlash(relative)
 		if entry.IsDir() {
-			if slash == ".git" || slash == "workbench/storage" {
+			if slash == ".git" || slash == "workbench/storage" || slash == "workbench/build" {
 				return filepath.SkipDir
 			}
 			return os.MkdirAll(filepath.Join(destination, relative), 0755)

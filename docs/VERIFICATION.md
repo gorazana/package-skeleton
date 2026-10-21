@@ -2,9 +2,31 @@
 
 Date: 21 October 2026. Framework baseline: Goravel v1.18.0.
 
-This record covers the package architecture and authoring experience revision. The GitHub Actions run for a particular commit is the authority for that commit's CI result. Current commands and test boundaries are documented in [Testing](TESTING.md).
+This record covers the package architecture, authoring experience, and live-reload revision. The GitHub Actions run for a particular commit is the authority for that commit's CI result. Current commands and test boundaries are documented in [Testing](TESTING.md).
 
-## Local verification
+## Live-reload verification
+
+The default `serve` command now runs pinned Air tooling. The helper's regression test starts a real HTTP application that imports its parent package. It also creates an explicit Go workspace containing the package and workbench, while keeping the separate tools module outside that workspace.
+
+The regression verifies that:
+
+- An atomic save to parent-package Go code changes the HTTP response.
+- Workbench Go code, `.env`, and a template change become visible after a rebuild.
+- A compilation error stops the old listener; a subsequent valid save recovers it.
+- An edit inside the excluded runtime storage directory does not restart the process.
+- Cancellation stops the application listener, and existing environment settings and the application key remain intact.
+
+The full helper race suite passed with **Go 1.25.0**. The workbench verification script also passed with **Go 1.26.10**, including its native application suite, formatting, vet, race checks, and unchanged application/tool dependency files.
+
+Package vet and the unit, feature, command, resource, installer, and initializer race suites passed. After correcting the template's changelog ownership declaration, the complete two-profile generated-package acceptance test passed with Go 1.26.10 (105.763 seconds), including both generated workbenches and their real Air regressions. The focused in-place safety suite passed with Go 1.25.0, and the root native installation/publication acceptance passed with Go 1.26.10 (15.414 seconds). Generated packages receive a fresh Unreleased changelog without the skeleton's release history or initializer-only changelog template.
+
+A separate fresh generated package was run with **Go 1.25.0**, using only the documented `serve` command. Live HTTP checks confirmed successive changes to the parent package service, workbench service, `.env`, and embedded package stub. Both the workbench route and package-owned route returned the updated responses. The native application key remained unchanged and Ctrl-C closed the listener.
+
+Independent source review corrected Air's nested directory exclusions for Windows path separators and isolated the tool build from an application's `go.work`. The regression includes both conditions. Cross-platform execution results belong to the completed GitHub Actions run for the release commit.
+
+Air reloads the server; the browser still needs a refresh. Frontend HMR and automatic browser refresh are separate optional integrations. One bounded upstream behavior remains: cancelling Air during an active build can leave that build command running until it finishes, and a rapid-startup cancellation can expose an Air watcher cleanup panic. Normal running-application shutdown is covered above; this record does not claim that every compiler subprocess is immediately cancelled on Unix.
+
+## Architecture baseline verification
 
 On Linux with Go **1.26.10**, these commands completed with exit status 0:
 
