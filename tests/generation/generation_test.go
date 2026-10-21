@@ -57,7 +57,7 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 				t.Fatal("generation changed template metadata")
 			}
 			for _, name := range []string{
-				"README.md", "LICENSE", "go.mod", "go.sum", "setup/setup.go",
+				"README.md", "LICENSE", "go.mod", "go.sum", "setup/setup.go", ".gitattributes",
 				"resources/publish/config.go.stub", "resources/publish/provider.go.stub",
 				"tests/integration/host_test.go", ".github/workflows/ci.yml",
 				".github/dependabot.yml", "workbench/go.mod", "workbench/go.sum",

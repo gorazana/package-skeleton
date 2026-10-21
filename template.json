@@ -50,6 +50,9 @@
       "source": ".gitignore"
     },
     {
+      "source": ".gitattributes"
+    },
+    {
       "source": "Makefile"
     },
     {
