@@ -1,6 +1,6 @@
 # Contributing
 
-Use the declared Go toolchain floor or a supported newer release. Start with `go mod download` and `make verify`; the workbench is a separate module and downloads its own dependencies. Keep package changes in the root module and use the workbench as the consuming application.
+Use the declared Go toolchain floor or a supported newer release. Run `make verify` for the package and `make -C workbench verify` for the consuming application. Start its server with `go run -C workbench ./cmd/workbench serve`; the helper prepares dependencies and environment automatically. Keep package changes in the root module and use the workbench as the consuming application.
 
 Changes to package behavior need observable tests. Installation or publication changes also need a real host compilation check. Generator changes must generate a different module/package name and verify that output, including its workbench. Do not treat mocked provider tests as application E2E.
 

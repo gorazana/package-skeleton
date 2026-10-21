@@ -5,28 +5,26 @@ import (
 	stdhttp "net/http"
 
 	"github.com/goravel/framework/contracts/http"
-	"github.com/goravel/framework/facades"
 
-	skeleton "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/elcomware/goravel-package-skeleton"
+	"github.com/elcomware/goravel-package-skeleton/workbench/app/services"
 )
 
-// SkeletonController demonstrates using the package from a native Goravel
-// controller. The application container supplies its configured implementation.
-type SkeletonController struct{}
+// SkeletonController receives the application service registered by its
+// provider. The service uses the package through the application-local facade.
+type SkeletonController struct {
+	greetings *services.GreetingService
+}
 
-func NewSkeletonController() *SkeletonController {
-	return &SkeletonController{}
+func NewSkeletonController(greetings *services.GreetingService) *SkeletonController {
+	return &SkeletonController{greetings: greetings}
 }
 
 func (c *SkeletonController) Show(ctx http.Context) http.Response {
-	service, err := skeleton.Resolve(facades.App())
-	if err != nil {
-		return ctx.Response().Json(stdhttp.StatusInternalServerError, map[string]any{"error": err.Error()})
-	}
-	message, err := service.Greet(ctx.Request().Query("name"))
+	message, err := c.greetings.Greet(ctx.Request().Query("name"))
 	if err != nil {
 		status := stdhttp.StatusUnprocessableEntity
-		if errors.Is(err, skeleton.ErrDisabled) {
+		if errors.Is(err, packageapi.ErrDisabled) {
 			status = stdhttp.StatusServiceUnavailable
 		}
 		return ctx.Response().Json(status, map[string]any{"error": err.Error()})

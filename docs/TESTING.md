@@ -4,15 +4,18 @@
 
 ```sh
 make verify
+make -C workbench verify
 ```
 
-This runs formatting validation, vet, root race tests, native host integration and workbench race tests. The workbench is a nested module: a root `go test ./...` alone does not test it.
+The first command checks package formatting, vet, race tests, and native installation/publishing integration. The second runs the workbench's own `ci/verify.sh`: formatting, vet, race/native tests, and unchanged module files after tidy. These shortcuts use Make and Bash (including Git Bash on Windows). Race tests require a supported C toolchain.
+
+The workbench is a nested module: root `go test ./...` does not include it. GitHub Actions keeps its required entry point in `.github/workflows/ci.yml` and delegates application verification to `workbench/ci/verify.sh`.
 
 Useful individual checks:
 
 ```sh
 go test -race -count=1 ./...
-go test -tags=integration -count=1 ./tests/integration
+go test -tags=integration -count=1 ./tests/e2e
 go vet ./...
 cd workbench
 go test -race -count=1 ./...
@@ -21,13 +24,13 @@ go vet ./...
 
 ## What each layer proves
 
-Root service/configuration tests exercise real default/override behavior, service disablement, Unicode length validation and malformed template errors. Resource tests operate on real temporary files and verify per-file precedence and traversal confinement.
+`tests/unit` service/configuration tests exercise real default/override behavior, service disablement, Unicode length validation and malformed template errors. Resource tests operate on real temporary files and verify per-file precedence and traversal confinement.
 
 Provider boundary tests use a narrow adapter to verify the package's registration callback and replacement contract. They are unit tests, not proof that a complete application booted.
 
-Installation tests run Goravel's actual source modification helpers against temporary canonical modern/legacy host fixtures. Native host acceptance builds a separate consuming Go module and invokes the actual setup entry point, compiled host, Artisan publishing and custom provider replacement. It also boots a compiled application outside its source tree, proving that ordinary runtime use does not depend on a go.mod file.
+Installation tests run Goravel's actual source modification helpers against temporary canonical modern/legacy host fixtures. `tests/e2e` native host acceptance builds a separate consuming Go module and invokes the actual setup entry point, compiled host, Artisan publishing and custom provider replacement. It also boots a compiled application outside its source tree, proving that ordinary runtime use does not depend on a go.mod file.
 
-The workbench tests exercise real HTTP and SQLite behavior. A copied workbench also publishes a migration through native Artisan, adds an application-only column, and proves that the published source runs exactly once and can roll back. Goravel's `foundation.NewApplication()` returns the framework's process-global app, and even container factories use that global. Full host cases therefore run in fresh processes rather than treating repeated constructors as isolation.
+`tests/feature` facade tests use the native Goravel container, including application binding replacement, factory overrides, and resolution failures. The workbench tests exercise real HTTP through an application service and `app/facades` wrapper, optional package routes with requests/middleware, and an ORM action/query/model create/read cycle in SQLite. A copied workbench also publishes a migration through native Artisan, adds an application-only column, and proves that the published source runs exactly once and can roll back. Goravel's `foundation.NewApplication()` returns the framework's process-global app, and even container factories use that global. Full host cases therefore run in fresh processes rather than treating repeated constructors as isolation.
 
 ### Template authoring checks
 
@@ -35,9 +38,9 @@ These checks belong to the upstream skeleton. Initialization removes the
 configurator and its generation tests from the resulting package, which retains
 its runtime, installation, integration and workbench tests.
 
-Generator tests validate metadata, manifest boundaries, safe destination creation and generated module identity. The generated package and its workbench must also compile and pass their tests; a green template does not prove renamed imports work.
+Generator tests validate metadata, manifest boundaries, safe destination creation, generated module identity, and import-alias collisions. Three generated packages, including identifiers that differ only by underscores, must coexist with the application's own provider in Goravel's native provider repository. The same check compiles their published providers together in the host's namespace. The generated package and its workbench must also compile and pass their tests; a green template does not prove renamed imports work.
 
-The authoring CLI tests exercise interactive defaults, editable answers, cancellation,
+The authoring CLI tests exercise owner/repository prompts, derived identifiers, partial flags, short confirmation choices, editable answers, cancellation,
 end-of-input handling and scripted JSON output. In-place initialization also needs
 coverage for its cleanup plan, preservation of unrelated files and Git metadata,
 destination conflicts, dry runs and recovery after a failed write. Native generated
@@ -45,7 +48,7 @@ acceptance covers both in-place initialization and separate-directory generation
 
 ### Workbench setup checks
 
-The retained workbench command has separate tests for dependency/build failures, environment
+The retained `workbench/cmd/workbench` command has separate tests for dependency/build failures, environment
 creation, missing-key initialization and repeat setup without replacing existing
 settings. These command tests complement the native HTTP and SQLite integration
 tests; they do not replace a real application boot.
@@ -55,3 +58,7 @@ tests; they do not replace a real application boot.
 Tests may download pinned Go modules on a cold cache. Go is required for source publication and compilation checks. Race testing needs a supported compiler/platform. SQLite workbench results do not establish PostgreSQL, MySQL or another production driver's behavior. Inertia/browser/SSR integration is an optional separate surface, not covered by the core greeting workbench.
 
 CI defines supported compatibility lanes. A configured lane is not evidence it passed; inspect its actual run. Release claims should link the completed run and identify the exact commit.
+
+## Frontend and browser tests
+
+The base package has no frontend dependency or browser test runner. When a package gains a UI, keep its frontend unit/component tests with `resources/frontend/` and its consuming-app browser tests under `workbench/tests/browser/`. Build the actual production frontend and run it through the workbench; test routes, validation, published overrides, assets, and navigation. [Frontend integration](FRONTEND.md) explains the native view, templ, and Inertia boundaries. A passing Go suite alone does not validate those optional frontend paths.

@@ -11,7 +11,8 @@ import (
 	"github.com/goravel/gin"
 	"github.com/goravel/sqlite"
 
-	skeleton "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/elcomware/goravel-package-skeleton"
+	"github.com/elcomware/goravel-package-skeleton/workbench/app/providers"
 )
 
 func Providers() []foundation.ServiceProvider {
@@ -24,6 +25,7 @@ func Providers() []foundation.ServiceProvider {
 		&http.ServiceProvider{},
 		&route.ServiceProvider{},
 		&gin.ServiceProvider{},
-		&skeleton.ServiceProvider{},
+		&packageapi.ServiceProvider{},
+		&providers.AppServiceProvider{},
 	}
 }

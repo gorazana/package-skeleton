@@ -1,80 +1,61 @@
-# Initial implementation verification
+# Verification evidence
 
 Date: 21 October 2026. Framework baseline: Goravel v1.18.0.
-This record covers the initial source verification before delivery. The GitHub
-Actions run for a particular commit is the authority for that commit's CI result.
 
-## Complete development gate
+This record covers the package architecture and authoring experience revision. The GitHub Actions run for a particular commit is the authority for that commit's CI result. Current commands and test boundaries are documented in [Testing](TESTING.md).
 
-On Linux using Go **1.26.10**, the following command completed with exit status 0:
+## Local verification
+
+On Linux with Go **1.26.10**, these commands completed with exit status 0:
 
 ```sh
 make verify
+go mod tidy -diff
+bash workbench/ci/verify.sh
 ```
 
-It ran formatting checks, `go vet` for both modules, root race tests, native host
-integration, and workbench race tests. The complete generated-package acceptance
-matrix is part of the root tests and passed in the same run.
+The workbench script was also invoked from inside `workbench/` as `bash ci/verify.sh`; it discovers its own application directory.
 
-| Verification | Observed result |
+| Check | Observed result |
 | --- | --- |
-| Core service/configuration/provider/command tests | Passed with race detection |
-| Resource loader and source registration tests | Passed with race detection |
-| Safe generator and CLI tests | Passed with race detection |
-| Two complete generated-package profiles | Passed; 90.609 seconds combined in this run |
-| Native host install/publish/override/uninstall acceptance | Passed; 17.197 seconds |
-| Real Goravel workbench suite with race detection | Passed; 71.302 seconds |
-| Root and nested `go mod tidy` | No changes to either module's files |
+| Package formatting and vet | Passed |
+| Unit, native feature, command, resource, installer, and initializer tests | Passed with race detection |
+| Complete generated-package acceptance | Passed; 231.636 seconds in this run |
+| Native host installation, publication, overrides, and uninstall | Passed; 19.699 seconds |
+| Workbench formatting, vet, native application, SQLite, and published migration tests | Passed with race detection; 203.535 seconds for the application suite |
+| Workbench setup, environment, process, and cancellation tests | Passed with race detection |
+| Root dependency files | `go mod tidy -diff` reported no changes |
+| Workbench dependency files | Unchanged after the verification script's tidy check |
 
-The generated profiles use different module/package identities, including an
-output path containing spaces and a `/v2` module with migrations enabled. Each
-generated package passes its root tests and vet, native host integration, and
-workbench tests and vet. Generation does not recursively copy its authoring tests.
+Generated acceptance includes in-place initialization and a separate `/v2` package with migrations enabled. Each generated package runs its own tests, vet, native installation/publishing acceptance, and workbench checks. A separate compile matrix covers nine identifiers that could conflict with import aliases.
 
-The declared minimum **Go 1.25.0** was also checked with the root short test suite.
-The short flag skips the expensive complete generation matrix; it does not imply
-that the nested workbench was independently tested by that particular command.
+The provider composition regression generates `parcel`, `parcel_`, and `app_`. All three root providers coexist with a host `AppServiceProvider` in Goravel's native provider repository. Their actual published provider sources also compile together and remain distinct in the host's shared providers namespace. The generated `app_` workbench successfully boots and resolves its application service.
 
-## Application behavior exercised
+## Fresh interactive application check
 
-- Native setup installs once, remains idempotent, and uninstalls registrations.
-- A compiled host boots without its source checkout or `go.mod`.
-- Published config changes override defaults after rebuild; omitted keys retain defaults.
-- Published stubs take precedence and remain editable without recompilation.
-- Publication preserves existing files unless overwrite is explicit.
-- A published provider replaces the bundled implementation after synchronization
-  and rebuild; removing the override and rerunning setup selects the bundled one.
-- Uninstall retains application-owned configuration and stubs.
-- The actual Gin route serves the package service and validates invalid input.
-- SQLite migrations are opt-in; native migrate and rollback alter the real schema.
-- A copied workbench publishes a migration through native Artisan, adds a host-only
-  column, and proves that the published migration is registered exactly once,
-  executes, and rolls back. Publishing and booting alone do not alter the schema.
+A clean disposable copy was tested with the declared minimum **Go 1.25.0**:
 
-An additional live loopback HTTP run returned `{"message":"Hello, Ada!"}` from
-the actual native application runner. Automated HTTP tests use the real Gin
-adapter with a recorder and do not need a listening socket.
+1. `go run ./cmd/configure` asked for the GitHub owner separately and derived the module, Go identifier, provider, and facade.
+2. Accepting the suggested metadata and choosing `y` rewrote the current directory in place, replaced the README, and removed the initializer and manifest.
+3. `go run -C workbench ./cmd/workbench serve` prepared both modules, created the environment, generated a nonempty native application key, built the app, and started its HTTP listener.
+4. Live requests to `/`, `/example?name=Ada`, and `/example/greet?name=Ada` returned HTTP 200 and the expected greeting JSON.
+5. Ctrl-C stopped the application. Repeating setup retained the complete environment file byte for byte, including the generated key and an edited configuration value.
+
+This minimum-toolchain check proves the documented initialization and running application flow; the full cross-platform matrix is checked separately in GitHub Actions.
+
+## Native behavior covered
+
+- Current-container facade resolution, host replacements, provider factories, and `Fresh` behavior through application services, HTTP, and Artisan.
+- Optional package route registration, defaults, custom prefix, scoped host middleware, request validation, and disabled-service responses.
+- Package action/query/model persistence through SQLite, native IDs and timestamps, missing records, invalid writes, migrations, and rollback.
+- Modified published migrations selected exactly once instead of bundled defaults.
+- Per-key configuration defaults, application stub precedence, embedded fallback, preservation of edited resources, and source-independent compiled application startup.
+- Safe in-place generation, identity rewriting, cancellation, rollback, custom module hosts, version suffixes, and optional automation.
 
 ## Review findings closed
 
-Independent read-only review found three issues, all corrected and rechecked:
-
-1. Provider publication now honors Goravel's independently configurable Providers
-   directory, including its import path and application-override selection.
-2. Successful temporary test hosts canonicalize symlinked OS temp paths while
-   intentional symlink tests still verify the generator/publisher restrictions.
-3. Direct local setup documentation supplies the consuming module through
-   `--main-path`; native `package:install` already supplies it.
-
-The reviewer independently passed the provider-path regression and the previously
-failing successful-generator cases with a symlinked `TMPDIR`. The workbench's
-published-migration acceptance also passed with a symlinked `TMPDIR` after its
-temporary host was canonicalized.
+Independent review verified the package layout, workbench isolation, public documentation, native container and HTTP integration, resource selection, and generated import aliases. Focused regressions closed provider identity collisions, legacy constructor options rejected by new optional route settings, and nil or typed-nil middleware accepted until request time. A final focused rereview found no remaining issues in those fixes.
 
 ## Boundaries
 
-The initial local evidence is Linux evidence. The workflow defines Linux Go 1.25,
-1.26 and stable lanes, plus Windows and macOS stable lanes; their results must be
-read from actual completed runs. SQLite coverage does not establish other database
-drivers' behavior. Optional Inertia integration, browser behavior and SSR remain
-separate from this package's default workbench. No release version is claimed.
+Local evidence is Linux evidence. CI defines Linux Go 1.25, 1.26, and stable lanes plus Windows and macOS stable lanes; inspect their completed run before making compatibility claims. SQLite coverage does not establish other database drivers' behavior. Native view, templ, Inertia, frontend-build, and browser/SSR guides are extension recipes; those optional profiles are not implemented or browser-tested by this base template. No release tag is implied by these checks.

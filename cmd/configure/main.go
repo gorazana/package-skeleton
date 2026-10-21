@@ -35,26 +35,30 @@ func runWithInput(args []string, source string, stdin io.Reader, stdout, stderr 
 
 func runWithContext(ctx context.Context, args []string, source string, stdin io.Reader, stdout, stderr io.Writer) int {
 	var options scaffold.Options
-	var interactive bool
+	var identity identityInput
+	var interactive, yes bool
 	flags := flag.NewFlagSet("configure", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	flags.StringVar(&options.Module, "module", "", "Required Go module path, for example github.com/acme/parcel")
-	flags.StringVar(&options.Package, "package", "", "Required lowercase Go package identifier, for example parcel")
+	flags.StringVar(&identity.owner, "owner", "", "GitHub username or organization; prefill the wizard")
+	flags.StringVar(&identity.repository, "name", "", "Repository name, for example goravel-example; prefill the wizard")
+	flags.StringVar(&options.Module, "module", "", "Advanced: full Go module path, including a custom host or /v2 suffix; replaces --owner and --name")
+	flags.StringVar(&options.Package, "package", "", "Lowercase Go package identifier (suggested from the repository name)")
 	flags.StringVar(&options.Output, "output", "", "Create a copy in a new directory outside this source; its parent must exist")
 	flags.StringVar(&options.Description, "description", "", "Package description (defaults from template.json)")
 	flags.StringVar(&options.Author, "author", "", "Package author (defaults from template.json)")
 	flags.BoolVar(&options.WithMigrations, "with-migrations", false, "Enable the example migration by default; never run it automatically")
 	flags.BoolVar(&options.DryRun, "dry-run", false, "Validate all files and print the planned result without writing")
-	flags.BoolVar(&options.InPlace, "in-place", false, "Configure this clone and remove template-only files (required for scripted in-place use)")
-	flags.BoolVar(&interactive, "interactive", false, "Ask questions, using supplied flags as editable suggestions")
+	flags.BoolVar(&options.InPlace, "in-place", false, "Configure this folder and remove template-only files (default for the wizard and --yes)")
+	flags.BoolVar(&interactive, "interactive", false, "Always ask questions, including with a complete legacy scripted command")
+	flags.BoolVar(&yes, "yes", false, "Skip questions; requires --owner and --name, or --module; emit JSON")
 	flags.Usage = func() {
-		fmt.Fprintln(stdout, "Usage: go run ./cmd/configure")
-		fmt.Fprintln(stdout, "       go run ./cmd/configure --interactive [--output ../parcel] [options]")
-		fmt.Fprintln(stdout, "       go run ./cmd/configure --in-place --module github.com/acme/parcel --package parcel [options]")
-		fmt.Fprintln(stdout, "       go run ./cmd/configure --output ../parcel --module github.com/acme/parcel --package parcel [options]")
-		fmt.Fprintln(stdout, "Run from the skeleton repository root. No arguments starts the in-place wizard.")
-		fmt.Fprintln(stdout, "Flag-only commands emit JSON. Copy destinations must be new; symlinks are refused.")
-		fmt.Fprintln(stdout, "The command does not install dependencies, run tests, or modify Git.")
+		fmt.Fprintln(stdout, "Usage: go run ./cmd/configure [options]")
+		fmt.Fprintln(stdout, "       go run ./cmd/configure --owner your-org --name goravel-example")
+		fmt.Fprintln(stdout, "       go run ./cmd/configure --yes --owner your-org --name goravel-example")
+		fmt.Fprintln(stdout, "       go run ./cmd/configure --yes --module example.com/team/goravel-example/v2")
+		fmt.Fprintln(stdout, "Run from the template root. No arguments starts the in-place wizard; optional flags prefill editable answers.")
+		fmt.Fprintln(stdout, "--yes emits JSON. Complete legacy --module + --package + --in-place/--output commands also emit JSON; --interactive opens the wizard.")
+		fmt.Fprintln(stdout, "Copy destinations must be new. The command does not rename this folder, access the network, or modify Git.")
 		flags.SetOutput(stdout)
 		flags.PrintDefaults()
 		flags.SetOutput(stderr)
@@ -75,12 +79,49 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 		fmt.Fprintln(stderr, "configure: --in-place and --output cannot be used together")
 		return 2
 	}
-	if len(args) == 0 || interactive {
-		if !provided["in-place"] && !provided["output"] {
-			options.InPlace = true
+	if yes && interactive {
+		fmt.Fprintln(stderr, "configure: --yes and --interactive cannot be used together")
+		return 2
+	}
+	identity.customModule = provided["module"]
+	if identity.customModule && (provided["owner"] || provided["name"]) {
+		fmt.Fprintln(stderr, "configure: --module cannot be combined with --owner or --name; choose a full module path or a GitHub identity")
+		return 2
+	}
+	if provided["owner"] {
+		if err := validateOwner(identity.owner); err != nil {
+			fmt.Fprintln(stderr, "configure: --owner:", err)
+			return 2
 		}
+	}
+	if provided["name"] && !validRepository(identity.repository) {
+		fmt.Fprintln(stderr, "configure: --name:", repositoryRequirements)
+		return 2
+	}
+	legacyScript := options.Module != "" && options.Package != "" &&
+		(options.InPlace || provided["output"] && options.Output != "")
+	if !provided["in-place"] && !provided["output"] {
+		options.InPlace = true
+	}
+	if yes {
+		if !identity.customModule && identity.owner != "" && identity.repository != "" {
+			options.Module = githubModule(identity.owner, identity.repository)
+		}
+		if options.Module == "" {
+			fmt.Fprintln(stderr, "configure: --yes requires --owner and --name, or --module; omit --yes to use the wizard")
+			return 2
+		}
+		if options.Package == "" {
+			repository := identity.repository
+			if identity.customModule {
+				repository = moduleRepository(options.Module)
+			}
+			options.Package = suggestedPackage(repository)
+		}
+	}
+	if !yes && (interactive || !legacyScript) {
 		colors := interactiveColors(stdin, stdout)
-		if err := runWizard(ctx, source, options, stdin, stdout, colors); err != nil {
+		if err := runWizard(ctx, source, options, identity, stdin, stdout, colors); err != nil {
 			if errors.Is(err, errCancelled) {
 				fmt.Fprintln(stdout, err)
 				return 0

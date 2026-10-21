@@ -3,26 +3,38 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"path"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
 )
 
-var repositoryName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]*$")
+var (
+	ownerName      = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9-]*$")
+	repositoryName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]*$")
+)
 
-type answers struct {
-	repository                                   string
-	options                                      scaffold.Options
-	moduleDerived, packageDerived, outputDerived bool
+const (
+	ownerRequirements      = "GitHub username or organization must use 1 to 39 letters or digits, with single hyphens between them."
+	repositoryRequirements = "Repository name must use 1 to 100 letters, digits, dots, hyphens, or underscores, starting with a letter or digit and without a trailing dot."
+)
+
+type identityInput struct {
+	owner, repository string
+	customModule      bool
 }
 
-func runWizard(ctx context.Context, source string, options scaffold.Options, stdin io.Reader, stdout io.Writer, colors bool) error {
+type answers struct {
+	identityInput
+	options                       scaffold.Options
+	packageDerived, outputDerived bool
+}
+
+func runWizard(ctx context.Context, source string, options scaffold.Options, identity identityInput, stdin io.Reader, stdout io.Writer, colors bool) error {
 	defaults, err := scaffold.ReadDefaults(source)
 	if err != nil {
 		return err
@@ -34,11 +46,14 @@ func runWizard(ctx context.Context, source string, options scaffold.Options, std
 		options.Author = defaults.Author
 	}
 	d := dialogue{ctx: ctx, input: bufio.NewReader(stdin), output: stdout, colors: colors}
-	state := answers{
-		repository: initialRepository(source, options), options: options,
-		moduleDerived: options.Module == "", packageDerived: options.Package == "", outputDerived: options.Output == "",
+	if identity.repository == "" {
+		identity.repository = initialRepository(source, options)
 	}
-	if _, err := fmt.Fprintln(stdout, emphasize("Configure a Goravel package", "1;36", colors)+"\nPress Enter to accept a suggestion, or type :cancel to stop.\nReplace your-org with your GitHub user or organization."); err != nil {
+	state := answers{
+		identityInput: identity, options: options,
+		packageDerived: options.Package == "", outputDerived: options.Output == "",
+	}
+	if _, err := fmt.Fprintln(stdout, emphasize("Configure a Goravel package", "1;36", colors)+"\nPress Enter to accept a suggestion, or type :cancel to stop.\n"); err != nil {
 		return err
 	}
 	for {
@@ -57,7 +72,7 @@ func runWizard(ctx context.Context, source string, options scaffold.Options, std
 			}
 			continue
 		}
-		if err := d.summary(state.repository, result); err != nil {
+		if err := d.summary(result); err != nil {
 			return err
 		}
 		action, err := d.action(options.DryRun, options.InPlace)
@@ -82,6 +97,16 @@ func runWizard(ctx context.Context, source string, options scaffold.Options, std
 					return err
 				}
 			}
+			if len(result.Removed) != 0 {
+				if _, err := fmt.Fprintln(stdout, "Template paths to remove:"); err != nil {
+					return err
+				}
+				for _, file := range result.Removed {
+					if _, err := fmt.Fprintf(stdout, "  %s\n", file); err != nil {
+						return err
+					}
+				}
+			}
 			return nil
 		}
 		result, err = scaffold.Generate(source, state.options)
@@ -94,28 +119,49 @@ func runWizard(ctx context.Context, source string, options scaffold.Options, std
 		}
 		// A path is prose, never an interpolated shell command: valid paths may
 		// contain spaces, quotes, or shell metacharacters.
-		_, err = fmt.Fprintf(stdout, "\n%s\n%s\n\nNext steps: open that folder and review README.md. Start the workbench with:\n  go run ./cmd/workbench serve\n", emphasize(verb+" package at", "32", colors), result.Output)
+		_, err = fmt.Fprintf(stdout, "\n%s\n  Module: %s\n  Folder: %s\n\nReview README.md, then start the workbench from that folder:\n  go run -C workbench ./cmd/workbench serve\n", emphasize(verb+" package", "32", colors), result.Module, result.Output)
 		return err
 	}
 }
 
 func (d dialogue) askOptions(state *answers) error {
-	for {
-		repository, err := d.ask("Repository name", state.repository)
+	options := &state.options
+	if state.customModule {
+		module, err := d.ask("Go module path", options.Module)
 		if err != nil {
 			return err
 		}
-		if validRepository(repository) {
-			state.repository = repository
+		options.Module = module
+		state.repository = moduleRepository(module)
+	} else {
+		for {
+			owner, err := d.ask("GitHub username or organization", state.owner)
+			if err != nil {
+				return err
+			}
+			if err := validateOwner(owner); err != nil {
+				if _, writeErr := fmt.Fprintln(d.output, emphasize(err.Error(), "31", d.colors)); writeErr != nil {
+					return writeErr
+				}
+				continue
+			}
+			state.owner = owner
 			break
 		}
-		if _, err := fmt.Fprintln(d.output, emphasize("Repository name must be one name starting with a letter or digit, using letters, digits, dots, hyphens, or underscores, without a trailing dot.", "31", d.colors)); err != nil {
-			return err
+		for {
+			repository, err := d.ask("Repository name", state.repository)
+			if err != nil {
+				return err
+			}
+			if validRepository(repository) {
+				state.repository = repository
+				break
+			}
+			if _, err := fmt.Fprintln(d.output, emphasize(repositoryRequirements, "31", d.colors)); err != nil {
+				return err
+			}
 		}
-	}
-	options := &state.options
-	if state.moduleDerived {
-		options.Module = "github.com/your-org/" + state.repository
+		options.Module = githubModule(state.owner, state.repository)
 	}
 	if state.packageDerived {
 		options.Package = suggestedPackage(state.repository)
@@ -129,7 +175,6 @@ func (d dialogue) askOptions(state *answers) error {
 		derived *bool
 	}
 	questions := []question{
-		{"Go module path", &options.Module, &state.moduleDerived},
 		{"Go package identifier", &options.Package, &state.packageDerived},
 	}
 	if !options.InPlace {
@@ -182,26 +227,22 @@ func (d dialogue) askMigrations(suggestion bool) (bool, error) {
 	}
 }
 
-func (d dialogue) summary(repository string, result scaffold.Result) error {
-	mode := "Create a new copy"
+func (d dialogue) summary(result scaffold.Result) error {
+	mode := "create a copy"
 	if result.InPlace {
-		mode = "Configure this folder in place (folder name stays unchanged)"
+		mode = "configure in place; folder name stays unchanged"
 	}
-	migrations := "disabled by default; optional example remains publishable"
+	migrations := "disabled by default"
 	if result.WithMigrations {
 		migrations = "enabled by default; never run automatically"
 	}
-	if _, err := fmt.Fprintf(d.output, "\n%s\n  Mode: %s\n  Repository: %s\n  Module: %s\n  Go package: %s\n  Provider: %s\n  Folder: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), mode, repository, result.Module, result.Package, result.Provider, result.Output, result.Description, result.Author, migrations, len(result.Files)); err != nil {
+	facade := scaffold.FacadeName(result.Package)
+	if _, err := fmt.Fprintf(d.output, "\n%s\n  Module: %s\n  Go package: %s\n  Provider: %s.ServiceProvider\n  Facade: facades.%s()\n  Folder: %s\n  Mode: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), result.Module, result.Package, result.Package, facade, result.Output, mode, result.Description, result.Author, migrations, len(result.Files)); err != nil {
 		return err
 	}
 	if result.InPlace {
 		if _, err := fmt.Fprintf(d.output, "  Template paths to remove: %d\n", len(result.Removed)); err != nil {
 			return err
-		}
-		for _, file := range result.Removed {
-			if _, err := fmt.Fprintf(d.output, "    %s\n", file); err != nil {
-				return err
-			}
 		}
 	}
 	_, err := fmt.Fprintln(d.output)
@@ -209,42 +250,72 @@ func (d dialogue) summary(repository string, result scaffold.Result) error {
 }
 
 func (d dialogue) action(dryRun, inPlace bool) (string, error) {
-	label, verb := "Create, edit, or cancel", "create"
-	if inPlace {
-		label, verb = "Configure, edit, or cancel", "configure"
-	}
+	verb := "configure"
 	if dryRun {
-		label, verb = "Preview, edit, or cancel", "preview"
+		verb = "preview"
+	}
+	if _, err := fmt.Fprintf(d.output, "y %s / n cancel / e edit\n", verb); err != nil {
+		return "", err
 	}
 	for {
-		choice, err := d.ask(label, "cancel")
+		choice, err := d.ask("Apply changes?", "y/N/e")
 		if err != nil {
 			return "", err
 		}
 		choice = strings.ToLower(choice)
-		if choice == verb || choice == "edit" || choice == "cancel" {
-			return choice, nil
+		switch choice {
+		case "y", "yes":
+			return "apply", nil
+		case "e", "edit":
+			return "edit", nil
+		case "n", "no", "cancel", "y/n/e":
+			return "cancel", nil
+		case "configure":
+			if inPlace {
+				return "apply", nil
+			}
+		case "create":
+			if !inPlace {
+				return "apply", nil
+			}
+		case "preview":
+			if dryRun {
+				return "apply", nil
+			}
 		}
-		if _, err := fmt.Fprintf(d.output, "Please type %s, edit, or cancel.\n", verb); err != nil {
+		if _, err := fmt.Fprintf(d.output, "Please answer y (%s), n (cancel), or e (edit).\n", verb); err != nil {
 			return "", err
 		}
 	}
 }
 
 func validRepository(name string) bool {
-	return repositoryName.MatchString(name) && !strings.HasSuffix(name, ".")
+	return len(name) <= 100 && repositoryName.MatchString(name) && !strings.HasSuffix(name, ".")
+}
+
+func validateOwner(owner string) error {
+	if owner == "" {
+		return errors.New("GitHub username or organization is required.")
+	}
+	if len(owner) > 39 || !ownerName.MatchString(owner) || strings.HasSuffix(owner, "-") || strings.Contains(owner, "--") {
+		return errors.New(ownerRequirements)
+	}
+	return nil
+}
+
+func githubModule(owner, repository string) string {
+	return "github.com/" + owner + "/" + repository
+}
+
+func moduleRepository(module string) string {
+	return scaffold.RepositoryName(module)
 }
 
 func initialRepository(source string, options scaffold.Options) string {
 	var repository string
 	switch {
 	case options.Module != "":
-		repository = path.Base(options.Module)
-		if strings.HasPrefix(repository, "v") {
-			if major, err := strconv.Atoi(repository[1:]); err == nil && major >= 2 {
-				repository = path.Base(path.Dir(options.Module))
-			}
-		}
+		repository = moduleRepository(options.Module)
 	case options.Output != "":
 		repository = filepath.Base(options.Output)
 	case options.Package != "":

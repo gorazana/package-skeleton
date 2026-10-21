@@ -23,11 +23,11 @@ type command struct {
 type commandRunner func(context.Context, command) error
 
 type application struct {
-	root, goBinary string
-	environment    []string
-	stdin          io.Reader
-	stdout, stderr io.Writer
-	execute        commandRunner
+	workbench, goBinary string
+	environment         []string
+	stdin               io.Reader
+	stdout, stderr      io.Writer
+	execute             commandRunner
 }
 
 func (a application) run(ctx context.Context, args []string) int {
@@ -50,7 +50,7 @@ func (a application) run(ctx context.Context, args []string) int {
 		binary, err := program.build(ctx)
 		if err == nil {
 			a.message("Starting the Goravel workbench. Press Ctrl+C to stop.", "1;36")
-			err = a.runCommand(ctx, binary, filepath.Join(a.root, "workbench"), false)
+			err = a.runCommand(ctx, binary, a.workbench, false)
 		}
 		if err != nil {
 			return a.fail(err)
@@ -71,6 +71,8 @@ func (a application) fail(err error) int {
 func (a application) help() {
 	a.message("Goravel package workbench", "1;36")
 	fmt.Fprintln(a.stdout, "\nRun from your package root:")
+	fmt.Fprintln(a.stdout, "  go run -C workbench ./cmd/workbench serve")
+	fmt.Fprintln(a.stdout, "\nOr run inside workbench/:")
 	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench serve    Prepare and start the workbench")
 	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench setup    Prepare dependencies, .env, and APP_KEY")
 	fmt.Fprintln(a.stdout, "  go run ./cmd/workbench install  Alias for setup")
@@ -81,14 +83,14 @@ func (a application) setup(ctx context.Context, program *nativeProgram) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	workbench := filepath.Join(a.root, "workbench")
-	if err := validateWorkspace(a.root); err != nil {
+	workbench := a.workbench
+	if err := validateWorkspace(workbench); err != nil {
 		return err
 	}
 	if err := validateEnvironment(workbench); err != nil {
 		return err
 	}
-	for _, directory := range []string{a.root, workbench} {
+	for _, directory := range []string{filepath.Dir(workbench), workbench} {
 		a.message(fmt.Sprintf("Downloading Go dependencies in %s...", directory), "36")
 		if err := a.runCommand(ctx, a.goBinary, directory, false, "mod", "download"); err != nil {
 			return err
@@ -187,7 +189,7 @@ func (p *nativeProgram) build(ctx context.Context) (string, error) {
 		p.binary += ".exe"
 	}
 	p.app.message("Building the native Goravel workbench...", "36")
-	if err := p.app.runCommand(ctx, p.app.goBinary, filepath.Join(p.app.root, "workbench"), false, "build", "-o", p.binary, "."); err != nil {
+	if err := p.app.runCommand(ctx, p.app.goBinary, p.app.workbench, false, "build", "-o", p.binary, "."); err != nil {
 		return "", err
 	}
 	return p.binary, nil

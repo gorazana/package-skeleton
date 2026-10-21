@@ -68,18 +68,26 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			}
 			for _, name := range []string{
 				"README.md", "LICENSE", "go.mod", "go.sum", "setup/setup.go", ".gitattributes",
-				"cmd/workbench/main.go",
-				"resources/publish/config.go.stub", "resources/publish/provider.go.stub",
-				"tests/integration/host_test.go", ".github/workflows/ci.yml",
+				"package.go", "app/services/service.go", "app/providers/service_provider.go",
+				"config/options.go", "routes/web.go", "resources/embed.go", "resources/stubs/greeting.stub",
+				"app/models/" + profile.pkg + "_record.go",
+				"facades/" + profile.pkg + ".go", "app/console/commands/greet.go",
+				"workbench/cmd/workbench/main.go", "workbench/ci/verify.sh", "workbench/Makefile",
+				"config/" + profile.pkg + ".go.stub", "resources/publish/provider.go.stub",
+				"tests/e2e/host_test.go", ".github/workflows/ci.yml",
 				".github/dependabot.yml", "workbench/go.mod", "workbench/go.sum",
 				"workbench/main.go", "workbench/.env.example", "workbench/workbench_test.go",
 				"workbench/app/http/controllers/" + profile.pkg + "_controller.go",
+				"workbench/app/facades/" + profile.pkg + ".go",
+				"workbench/app/models/" + profile.pkg + "_record.go",
+				"workbench/app/services/greeting_service.go",
+				"workbench/app/providers/app_service_provider.go",
 				"workbench/config/" + profile.pkg + ".go",
 				"database/migrations/create_" + profile.pkg + "_records.go",
 			} {
 				read(t, output, name)
 			}
-			for _, name := range []string{"template.json", "README.package.md", "cmd/configure", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
+			for _, name := range []string{"template.json", "README.package.md", "cmd/configure", "cmd/workbench", "commands", "console", "service.go", "options.go", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
 				if _, err := os.Lstat(filepath.Join(output, filepath.FromSlash(name))); !os.IsNotExist(err) {
 					t.Errorf("authoring or runtime path was emitted: %s (%v)", name, err)
 				}
@@ -92,9 +100,12 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			if got := read(t, output, "README.md"); !strings.Contains(got, "Generated acceptance package") || !strings.Contains(got, "Acceptance author") {
 				t.Fatal("generated README does not contain configured metadata")
 			}
+			if help := goCommand(t, output, "run", "-C", "workbench", "./cmd/workbench", "--help"); !strings.Contains(help, "go run -C workbench ./cmd/workbench serve") {
+				t.Fatalf("generated workbench helper is unavailable: %s", help)
+			}
 			goCommand(t, output, "test", "-mod=readonly", "-count=1", "./...")
 			goCommand(t, output, "vet", "-mod=readonly", "./...")
-			goCommand(t, output, "test", "-mod=readonly", "-tags=integration", "-count=1", "./tests/integration")
+			goCommand(t, output, "test", "-mod=readonly", "-tags=integration", "-count=1", "./tests/e2e")
 			workbench := filepath.Join(output, "workbench")
 			goCommand(t, workbench, "test", "-mod=readonly", "-count=1", "./...")
 			goCommand(t, workbench, "vet", "-mod=readonly", "./...")

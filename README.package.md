@@ -1,129 +1,54 @@
-# {{PACKAGE}}
+# {{REPOSITORY}}
 
 {{DESCRIPTION}}
 
-Maintained by {{AUTHOR}}. Module: `{{MODULE}}`.
+**Module:** `{{MODULE}}` · **Go package:** `{{PACKAGE}}` · **Maintainer:** {{AUTHOR}}
 
-This package uses Goravel's native service provider, container, configuration,
-Artisan, publishing, and package setup APIs. Applications can replace the service,
-publish and edit configuration or providers, and override individual bundled stubs.
+A native Goravel package with a service provider, facade, Artisan commands, configurable defaults, and publishable resources. Requires Go 1.25+; developed against Goravel 1.18.
 
-## Requirements
+## Develop locally
 
-- Go 1.25.0 or newer.
-- Goravel framework v1.18.0 for the verified baseline.
-- A Goravel host application for installation and Artisan commands.
-
-On Linux, the `make verify` race-detector checks also need cgo enabled and a C
-compiler such as GCC or Clang.
-
-The included workbench is a separate, runnable Goravel module with a local module
-replacement pointing at this package. Optional Inertia integration has its own
-requirements; see [Inertia](docs/INERTIA.md).
-
-The shell examples use a Bash-compatible shell on Linux or macOS, or Git Bash / WSL
-on Windows. Start each section from the directory it names. Artisan commands run
-from a Goravel application's root; the package root itself is a Go library.
-
-## Start developing this package
-
-If you just initialized this directory, its module, Go package, setup references,
-configuration names, commands, providers, migrations and workbench already use
-your chosen identity. Open this directory in your editor and develop the package
-here. The greeting service is starter behavior to replace with your own features.
-
-You can run the included Goravel application before creating a GitHub repository
-or publishing a release. The workbench imports this package using
-`replace {{MODULE}} => ..`, so it uses the parent package source on the next build.
-From the package root:
+From this package's root:
 
 ```sh
-go run ./cmd/workbench serve
+go run -C workbench ./cmd/workbench serve
 ```
 
-The command prepares the package and workbench dependencies, creates
-`workbench/.env` if needed, generates a missing application key, and starts the
-native Goravel server from the correct directory. Existing environment settings
-and nonempty keys are preserved. There is no need to copy environment files or
-run separate dependency and key-generation commands.
+The command installs dependencies, prepares the environment and application key, and starts the included Goravel app. Existing settings are preserved. Open [http://127.0.0.1:3000/skeleton?name=Ada](http://127.0.0.1:3000/skeleton?name=Ada) for `{"message":"Hello, Ada!"}`. Stop with Ctrl-C and run again after editing to rebuild. Use `setup` instead of `serve` to prepare without starting.
 
-With the server running, open
-`http://127.0.0.1:3000/skeleton?name=Ada` to exercise the package through HTTP.
-The response is `{"message":"Hello, Ada!"}`. Stop it with Ctrl-C, edit the package
-source, then run the same command again. Your terminal stays in the package root.
+The workbench already uses this package through a local module replacement. It also enables the package-owned `/skeleton/greet` endpoint; other consuming applications opt into package routes through `skeleton.routes.enabled`. Its route, controller, application service, facade wrapper, and ORM model are working examples. See [the workbench guide](workbench/README.md).
 
-To prepare dependencies and environment without starting a server, run
-`go run ./cmd/workbench setup`. `install` is an alias for `setup`. The workbench
-command remains part of this package after the one-time initializer is removed.
+## Install in a Goravel application
 
-The workbench includes the real Goravel framework, your registered service provider,
-a sample controller under `workbench/app/http/controllers/`, its HTTP routes, native Artisan
-commands and optional SQLite migrations. The controller uses the package through
-the framework container, so application overrides apply to the example too.
-See [workbench documentation](workbench/README.md) for
-configuration, publishing and integration checks, and [Extending the package](docs/EXTENDING.md)
-for where to implement your functionality.
-
-From this package's root, `make verify` runs the combined package and workbench
-checks. Initialization preserves existing Git metadata. Check that your remote
-points at your own repository before committing and pushing your package.
-
-## Install into a Goravel application
-
-The workbench already registers this package's provider. To install the package
-into a separate Goravel application, first make the module available from its
-repository. Then run this command from the **consuming application's root**:
+Once this module is available in its repository, run from the consuming application's root:
 
 ```sh
 go run . artisan package:install {{MODULE}}@main
 ```
 
-`@main` selects the development branch; replace it if your branch has another
-name. For a release, use an existing version tag such as `@v0.1.0` instead.
-The command downloads the module and runs native setup. For a private repository,
-configure Git credentials and Go's `GOPRIVATE` setting for the module before
-installation.
+Use a release tag in place of `main` when distributing a versioned package. Native setup registers `skeleton.ServiceProvider`; see [installation details](docs/PUBLISHING.md) for supported application layouts.
 
-Rebuild or restart the host after installation. Native setup registers the package
-provider in the host source. Modern `bootstrap/providers.go` and legacy
-`config/app.go` provider registration are supported.
+## Use the facade
 
-Try the example command:
+After application boot:
+
+```go
+import "{{MODULE}}/facades"
+
+message, err := facades.Skeleton().Greet("Ada")
+```
+
+The facade resolves `contracts.Service` through Goravel's current container. An application can wrap it in `app/facades`, as the workbench does, or replace the binding through its provider. Use `skeleton.Resolve(app)` when you want to handle a resolution error explicitly; `skeleton.New(skeleton.DefaultOptions())` creates a separately configured instance. See [configuration](docs/CONFIGURATION.md).
+
+The package also registers native Artisan commands:
 
 ```sh
 go run . artisan skeleton:greet Ada
 ```
 
-The command prefix is configurable. If your application changes
-`skeleton.commands.prefix`, use the configured prefix instead.
-
-## Use the public API
-
-For an independently configured instance:
-
-```go
-import skeleton "{{MODULE}}"
-
-service, err := skeleton.New(skeleton.DefaultOptions())
-if err != nil {
-    return err
-}
-message, err := service.Greet("Ada")
-```
-
-Inside an application integration point, use `skeleton.Resolve(app)` to obtain the
-implementation selected through the Goravel container. The `contracts.Service`
-interface and `ServiceProvider.Factory` hook support application-specific behavior.
-See [configuration and customization](docs/CONFIGURATION.md).
-
 ## Publish application overrides
 
-The package publication command uses native Goravel publishing, then synchronizes
-Go provider and migration registrations:
-
-Run these commands from **`workbench/` or a consuming Goravel application's root**.
-If you are in this package's root after using the workbench helper, first run
-`cd workbench`.
+Run these from a consuming Goravel app, including `workbench/`:
 
 ```sh
 go run . artisan skeleton:publish --tag=config
@@ -131,60 +56,45 @@ go run . artisan skeleton:publish --tag=provider
 go run . artisan skeleton:publish --tag=stubs
 ```
 
-| Resource | Native publication tag | Application behavior |
-| --- | --- | --- |
-| Configuration | `skeleton-config` | Published values override individual package defaults. Explicit false and empty values are retained. |
-| Provider | `skeleton-provider` | The application-owned `{{PROVIDER}}` becomes the selected provider. Its embedded provider keeps the normal package behavior. |
-| Stubs | `skeleton-stubs` | The configured application directory takes precedence per file. Missing files use bundled defaults. |
-| Example migration | `skeleton-migrations` | Publication registers the application copy. It does not execute database changes. |
+| Resource | Application behavior |
+| --- | --- |
+| `config/skeleton.go` | Published values override individual package defaults. |
+| `app/providers/skeleton_service_provider.go` | The application-owned `{{PROVIDER}}` replaces the bundled provider registration. |
+| `stubs/skeleton/` | Published files take precedence; missing files use bundled defaults. |
+| Migration (`--tag=migrations`) | Registers the application copy; database changes run through the application's normal migration command. |
 
-Existing application files are preserved unless you explicitly pass `--force`.
-Go configuration, providers, and migrations take effect after a rebuild or restart.
-An invalid or unreadable existing stub returns an error instead of hiding the problem
-behind a bundled fallback.
+Existing files are preserved unless `--force` is requested. Rebuild after changing Go configuration, providers, or migrations. Stubs are read on each call. Bundled example migration registration is **{{MIGRATIONS}}** by default; explicit migration publication opts into registration. [Publishing](docs/PUBLISHING.md) covers all tags, migration selection, and uninstall behavior.
 
-You may use `vendor:publish` directly and then run `package:install` again to
-synchronize the compiled registrations. Read [publication and overrides](docs/PUBLISHING.md)
-for native commands, host paths, migration selection, and uninstall behavior.
+## Structure and tests
 
-## Migration profile
+Package features live in `app/`; the root contains a small public API and native provider entry. [Architecture](docs/ARCHITECTURE.md) maps each component to its directory and registration point.
 
-Bundled example migration registration enabled at generation: **{{MIGRATIONS}}**.
+| Location | Responsibility |
+| --- | --- |
+| `app/services/`, `config/`, `contracts/` | Package behavior and public contract |
+| `app/providers/`, `facades/`, `app/console/commands/` | Goravel integration |
+| `app/models/`, `app/actions/`, `app/queries/` | Persistence and use cases |
+| `app/http/`, `routes/` | Controllers, requests, responses, middleware, and optional package routes |
+| `database/`, `resources/`, `setup/`, `internal/` | Migrations, publication, installation, and private implementation |
+| `tests/unit/`, `tests/feature/`, `tests/e2e/` | Package behavior, native integration, and installation/publishing acceptance |
+| `workbench/` | Consuming application, development tooling, tests, and CI script |
 
-Explicitly publishing the migration opts into its registration even when the bundled
-profile is disabled. The package's install and publish commands never run migrations.
-Review any migration before executing it through the host's normal database workflow.
-
-## Verify and maintain
-
-From the package root:
+Verify each module from the package root:
 
 ```sh
-go test ./...
-go vet ./...
-go test -tags=integration ./tests/integration
+make verify
+make -C workbench verify
 ```
 
-Starting again from the package root, run workbench tests in its module directory:
+[Testing](docs/TESTING.md) includes direct Go commands. Keep application examples and their tooling in `workbench/`; GitHub Actions delegates its workbench checks there.
 
-```sh
-cd workbench
-go test ./...
-go vet ./...
-```
+## Guides
 
-The package retains runtime, publication, and integration tests. The one-time
-configurator and template-generation tests are removed during initialization.
-The workbench setup command prepares dependencies and environment; it does not
-run the verification suite or create Git commits.
+- [Architecture and registration](docs/ARCHITECTURE.md)
+- [Extend the package](docs/EXTENDING.md)
+- [Frontend integration](docs/FRONTEND.md)
+- [Configuration](docs/CONFIGURATION.md) · [Publishing](docs/PUBLISHING.md)
+- [Workbench](workbench/README.md) · [Testing](docs/TESTING.md)
+- [Contributing](CONTRIBUTING.md) · [Releasing](docs/RELEASING.md)
 
-- [Testing and compatibility](docs/TESTING.md)
-- [Extending the package](docs/EXTENDING.md)
-- [Release process](docs/RELEASING.md)
-- [Contributing](CONTRIBUTING.md)
-- [Security reporting](SECURITY.md)
-- [Changes](CHANGELOG.md)
-
-## License
-
-[MIT](LICENSE).
+[MIT license](LICENSE).

@@ -32,7 +32,11 @@ func (d dialogue) ask(label, suggestion string) (string, error) {
 	if strings.IndexFunc(display, unicode.IsControl) >= 0 {
 		display = strconv.Quote(display)
 	}
-	if _, err := fmt.Fprintf(d.output, "%s [%s]: ", emphasize(label, "1", d.colors), display); err != nil {
+	prompt := emphasize(label, "1", d.colors)
+	if display != "" {
+		prompt += " [" + display + "]"
+	}
+	if _, err := fmt.Fprint(d.output, prompt+": "); err != nil {
 		return "", fmt.Errorf("write prompt: %w", err)
 	}
 	line, err := d.readLine()

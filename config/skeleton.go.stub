@@ -1,0 +1,35 @@
+package config
+
+import (
+	"github.com/goravel/framework/contracts/http"
+	"github.com/goravel/framework/facades"
+)
+
+// Published application configuration. Set values directly or read environment
+// variables. Missing keys retain package defaults; explicit false is preserved.
+func init() {
+	c := facades.Config()
+	c.Add("skeleton", map[string]any{
+		"enabled":         c.Env("SKELETON_ENABLED", true),
+		"greeting":        c.Env("SKELETON_GREETING", "Hello"),
+		"default_name":    c.Env("SKELETON_DEFAULT_NAME", "Goravel"),
+		"max_name_length": c.Env("SKELETON_MAX_NAME_LENGTH", 256),
+		"commands": map[string]any{
+			"enabled": c.Env("SKELETON_COMMANDS_ENABLED", true),
+			"prefix":  c.Env("SKELETON_COMMAND_PREFIX", "skeleton"),
+		},
+		"routes": map[string]any{
+			"enabled": c.Env("SKELETON_ROUTES_ENABLED", false),
+			"prefix":  c.Env("SKELETON_ROUTE_PREFIX", "skeleton"),
+			// Add application middleware instances here. Middleware is Go code,
+			// not an environment variable containing class or alias names.
+			"middleware": []http.Middleware{},
+		},
+		"paths": map[string]any{
+			"stubs": c.Env("SKELETON_STUB_PATH", "stubs/skeleton"),
+		},
+		"resources": map[string]any{
+			"greeting_stub": c.Env("SKELETON_GREETING_STUB", "greeting.stub"),
+		},
+	})
+}

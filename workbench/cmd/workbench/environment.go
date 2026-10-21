@@ -8,19 +8,18 @@ import (
 	"strings"
 )
 
-func validateWorkspace(root string) error {
-	for _, path := range []string{filepath.Join(root, "go.mod"), filepath.Join(root, "workbench", "go.mod")} {
+func validateWorkspace(workbench string) error {
+	for _, path := range []string{filepath.Join(filepath.Dir(workbench), "go.mod"), filepath.Join(workbench, "go.mod")} {
 		if _, err := regularFile(path); err != nil {
-			return fmt.Errorf("run this command from the package root containing go.mod and workbench/go.mod: %w", err)
+			return fmt.Errorf("run inside workbench/, or from the package root with go run -C workbench ./cmd/workbench setup: %w", err)
 		}
 	}
-	path := filepath.Join(root, "workbench")
-	info, err := os.Lstat(path)
+	info, err := os.Lstat(workbench)
 	if err != nil {
-		return fmt.Errorf("inspect %s: %w", path, err)
+		return fmt.Errorf("inspect %s: %w", workbench, err)
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("%s must be a directory, not a symlink or special file", path)
+		return fmt.Errorf("%s must be a directory, not a symlink or special file", workbench)
 	}
 	return nil
 }

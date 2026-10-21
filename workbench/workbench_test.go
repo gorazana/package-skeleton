@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,10 +14,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goravel/framework/contracts/foundation"
+	contractshttp "github.com/goravel/framework/contracts/http"
+	frameworkfacades "github.com/goravel/framework/facades"
 	"github.com/goravel/framework/support/color"
 
-	skeleton "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/elcomware/goravel-package-skeleton"
+	packageactions "github.com/elcomware/goravel-package-skeleton/app/actions"
+	packagequeries "github.com/elcomware/goravel-package-skeleton/app/queries"
+	"github.com/elcomware/goravel-package-skeleton/contracts"
 	packagemigrations "github.com/elcomware/goravel-package-skeleton/database/migrations"
+	packagefacades "github.com/elcomware/goravel-package-skeleton/facades"
+	appfacades "github.com/elcomware/goravel-package-skeleton/workbench/app/facades"
+	"github.com/elcomware/goravel-package-skeleton/workbench/app/models"
+	"github.com/elcomware/goravel-package-skeleton/workbench/app/services"
 	"github.com/elcomware/goravel-package-skeleton/workbench/bootstrap"
 )
 
@@ -24,7 +35,12 @@ import (
 // process per scenario exercises its real lifecycle without leaking a previous
 // application's container, configuration, migrations or routes into the next.
 func TestWorkbench(t *testing.T) {
-	for _, scenario := range []string{"http_defaults", "http_override", "container_artisan", "migrations_disabled", "migrations_enabled"} {
+	for _, scenario := range []string{
+		"http_defaults", "http_override", "container_artisan", "application_service", "facade_overrides",
+		"package_routes", "package_routes_default", "package_routes_disabled", "package_routes_prefix",
+		"package_routes_middleware", "package_routes_validation", "package_routes_disabled_service",
+		"migrations_disabled", "migrations_enabled",
+	} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
@@ -42,6 +58,9 @@ func TestWorkbench(t *testing.T) {
 				"DB_DATABASE":             filepath.Join(dir, "test.sqlite"),
 				"LOG_PATH":                filepath.Join(dir, "workbench.log"),
 				"SKELETON_GREETING":       "Hello",
+				"SKELETON_ENABLED":        "true",
+				"SKELETON_ROUTES_ENABLED": "true",
+				"SKELETON_ROUTE_PREFIX":   "skeleton",
 			}
 			if scenario == "http_override" {
 				overrides["SKELETON_GREETING"] = "Bonjour"
@@ -51,6 +70,15 @@ func TestWorkbench(t *testing.T) {
 			}
 			if scenario == "migrations_enabled" {
 				overrides["WORKBENCH_MIGRATIONS"] = "true"
+			}
+			if scenario == "package_routes_disabled" {
+				overrides["SKELETON_ROUTES_ENABLED"] = "false"
+			}
+			if scenario == "package_routes_prefix" {
+				overrides["SKELETON_ROUTE_PREFIX"] = "example/api"
+			}
+			if scenario == "package_routes_disabled_service" {
+				overrides["SKELETON_ENABLED"] = "false"
 			}
 			command := exec.CommandContext(ctx, executable, "-test.run=^TestWorkbenchProcess$", "-test.v")
 			command.Env = environmentWith(overrides)
@@ -67,6 +95,25 @@ func TestWorkbenchProcess(t *testing.T) {
 	if scenario == "" {
 		t.Skip("executed by TestWorkbench in an isolated process")
 	}
+	// Native configuration is prepared before boot; each scenario owns a fresh
+	// process, so these host choices cannot leak into another application.
+	switch scenario {
+	case "package_routes_default":
+		frameworkfacades.Config().Add("skeleton", map[string]any{"greeting": "Hello"})
+	case "package_routes_middleware":
+		frameworkfacades.Config().Add("skeleton", map[string]any{
+			"routes": map[string]any{
+				"enabled":    true,
+				"middleware": []contractshttp.Middleware{requireWorkbenchAccess{}},
+			},
+		})
+	case "package_routes_validation":
+		frameworkfacades.Config().Add("skeleton", map[string]any{
+			"max_name_length": 3,
+			"default_name":    "Ada",
+			"routes":          map[string]any{"enabled": true},
+		})
+	}
 	app := bootstrap.Boot()
 	t.Cleanup(func() {
 		if err := app.Shutdown(); err != nil {
@@ -75,18 +122,130 @@ func TestWorkbenchProcess(t *testing.T) {
 	})
 
 	switch scenario {
+	case "application_service":
+		instance, err := app.Make(services.GreetingBinding)
+		if err != nil {
+			t.Fatalf("resolve the application service registered by AppServiceProvider: %v", err)
+		}
+		service, ok := instance.(*services.GreetingService)
+		if !ok {
+			t.Fatalf("application greeting binding = %T, want a greeting service", instance)
+		}
+		message, err := service.Greet("Ada")
+		if err != nil || message != "Hello, Ada!" {
+			t.Fatalf("application service greeting = %q, error=%v", message, err)
+		}
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", message)
+		if app.MakeSchema().HasTable("skeleton_records") {
+			t.Fatal("greeting application path unexpectedly required the optional table")
+		}
+	case "facade_overrides":
+		original, err := packageapi.Resolve(app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertFacadeBinding(t, app, original)
+		instance, err := app.Make(services.GreetingBinding)
+		if err != nil {
+			t.Fatal(err)
+		}
+		greetings := instance.(*services.GreetingService)
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Hello, Ada!")
+		assertHTTPGreeting(t, app, "/skeleton/greet?name=Ada", "Hello, Ada!")
+
+		host := &hostGreeting{prefix: "Host "}
+		app.Instance(packageapi.Binding, host)
+		app.Fresh(packageapi.Binding)
+		assertFacadeBinding(t, app, host)
+		if message, err := greetings.Greet("Ada"); err != nil || message != "Host Ada" {
+			t.Fatalf("existing application service retained the package binding: message=%q, error=%v", message, err)
+		}
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Host Ada")
+		assertHTTPGreeting(t, app, "/skeleton/greet?name=Ada", "Host Ada")
+
+		// Re-register a provider with the host's factory and refresh the native
+		// container. Existing application services and routes must see it too.
+		(&packageapi.ServiceProvider{Factory: func(_ foundation.Application, options packageapi.Options) (contracts.Service, error) {
+			options.Greeting = "Factory " + options.Greeting
+			return packageapi.New(options)
+		}}).Register(app)
+		app.Fresh(packageapi.Binding)
+		factoryService := packagefacades.Skeleton()
+		if factoryService == original || factoryService == host {
+			t.Fatal("provider factory returned a stale container instance")
+		}
+		assertFacadeBinding(t, app, factoryService)
+		if message, err := greetings.Greet("Ada"); err != nil || message != "Factory Hello, Ada!" {
+			t.Fatalf("application service did not use the configured provider factory: message=%q, error=%v", message, err)
+		}
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Factory Hello, Ada!")
+		assertHTTPGreeting(t, app, "/skeleton/greet?name=Ada", "Factory Hello, Ada!")
+	case "package_routes":
+		assertPackageRouteState(t, app, "/skeleton/greet", true)
+		assertHTTPGreeting(t, app, "/skeleton/greet?name=Ada", "Hello, Ada!")
+		assertHTTPGreeting(t, app, "/skeleton/greet", "Hello, Goravel!")
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Hello, Ada!")
+	case "package_routes_default", "package_routes_disabled":
+		assertPackageRouteState(t, app, "/skeleton/greet", false)
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Hello, Ada!")
+	case "package_routes_prefix":
+		assertHTTPGreeting(t, app, "/example/api/greet?name=Ada", "Hello, Ada!")
+		assertPackageRouteState(t, app, "/skeleton/greet", false)
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Hello, Ada!")
+	case "package_routes_middleware":
+		assertHTTPStatus(t, app, "/skeleton/greet?name=Ada", http.StatusForbidden)
+		request := httptest.NewRequest(http.MethodGet, "/skeleton/greet?name=Ada", nil)
+		request.Header.Set("X-Workbench-Access", "allowed")
+		recorder := httptest.NewRecorder()
+		app.MakeRoute().ServeHTTP(recorder, request)
+		if recorder.Code != http.StatusOK || recorder.Header().Get("X-Workbench-Middleware") != "applied" {
+			t.Fatalf("configured middleware was not applied: status=%d, headers=%v, body=%s", recorder.Code, recorder.Header(), recorder.Body.String())
+		}
+		var body struct {
+			Message string `json:"message"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.Message != "Hello, Ada!" {
+			t.Fatalf("allowed package response: body=%s, error=%v", recorder.Body.String(), err)
+		}
+		// The package group must not impose its middleware on host routes.
+		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Hello, Ada!")
+	case "package_routes_validation":
+		assertHTTPGreeting(t, app, "/skeleton/greet?name="+url.QueryEscape(" ééé "), "Hello, ééé!")
+		assertHTTPGreeting(t, app, "/skeleton/greet", "Hello, Ada!")
+		for _, path := range []string{
+			"/skeleton/greet?name=" + url.QueryEscape("éééé"),
+			"/skeleton/greet?name=Ada&name=Eve",
+		} {
+			recorder := assertHTTPStatus(t, app, path, http.StatusUnprocessableEntity)
+			var body struct {
+				Error  string                       `json:"error"`
+				Fields map[string]map[string]string `json:"fields"`
+			}
+			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.Error == "" || len(body.Fields["name"]) == 0 {
+				t.Fatalf("expected native field validation errors: body=%s, error=%v", recorder.Body.String(), err)
+			}
+		}
+	case "package_routes_disabled_service":
+		recorder := assertHTTPStatus(t, app, "/skeleton/greet?name=Ada", http.StatusServiceUnavailable)
+		var body struct {
+			Error string `json:"error"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.Error == "" {
+			t.Fatalf("disabled package response: body=%s, error=%v", recorder.Body.String(), err)
+		}
 	case "container_artisan":
-		service, err := skeleton.Resolve(app)
+		service, err := packageapi.Resolve(app)
 		if err != nil {
 			t.Fatalf("resolve the package registered by bootstrap.Providers: %v", err)
 		}
-		registered, err := app.Make(skeleton.Binding)
+		registered, err := app.Make(packageapi.Binding)
 		if err != nil || registered != service {
 			t.Fatalf("Resolve did not use the application's registered singleton: instance=%T, error=%v", registered, err)
 		}
-		if again, err := skeleton.Resolve(app); err != nil || again != service {
+		if again, err := packageapi.Resolve(app); err != nil || again != service {
 			t.Fatalf("provider binding is not a singleton: %v", err)
 		}
+		assertFacadeBinding(t, app, service)
 		message, err := service.Greet("Ada")
 		if err != nil || message != "Workbench, Ada!" {
 			t.Fatalf("provider did not use the host configuration: message=%q, error=%v", message, err)
@@ -165,6 +324,35 @@ func TestWorkbenchProcess(t *testing.T) {
 		if scenario == "published_migration" && !schema.HasColumn("skeleton_records", "host_note") {
 			t.Fatal("native migrate ignored the published host override: host_note column is missing")
 		}
+		if scenario == "migrations_enabled" {
+			query := app.MakeOrm().WithContext(context.Background()).Query()
+			create := packageactions.NewCreateRecord(query)
+			record, err := create.Execute("  Ada  ")
+			if err != nil {
+				t.Fatalf("create the package model through its native ORM action: %v", err)
+			}
+			if record.ID == 0 || record.Name != "Ada" || record.CreatedAt == nil || record.UpdatedAt == nil {
+				t.Fatalf("native ORM did not populate the model's id/timestamps: %+v", record)
+			}
+			var saved *models.SkeletonRecord
+			saved, err = packagequeries.NewFindRecord(app.MakeOrm().Query()).Execute(record.ID)
+			if err != nil {
+				t.Fatalf("read the package model through its native ORM query: %v", err)
+			}
+			if saved.ID != record.ID || saved.Name != record.Name || saved.CreatedAt == nil || saved.UpdatedAt == nil {
+				t.Fatalf("package model did not round trip through skeleton_records: saved=%+v, created=%+v", saved, record)
+			}
+			if _, err := create.Execute(" \t "); err == nil {
+				t.Fatal("create action accepted an empty normalized name")
+			}
+			count, err := app.MakeOrm().Query().Model(&models.SkeletonRecord{}).Count()
+			if err != nil || count != 1 {
+				t.Fatalf("invalid create changed stored records: count=%d, error=%v", count, err)
+			}
+			if missing, err := packagequeries.NewFindRecord(app.MakeOrm().Query()).Execute(record.ID + 1); err == nil || missing != nil {
+				t.Fatalf("missing record did not preserve the native query error: record=%+v, error=%v", missing, err)
+			}
+		}
 		if err := app.MakeArtisan().Call("migrate:rollback"); err != nil {
 			t.Fatal(err)
 		}
@@ -173,6 +361,86 @@ func TestWorkbenchProcess(t *testing.T) {
 		}
 	default:
 		t.Fatalf("unknown workbench scenario %q", scenario)
+	}
+}
+
+type hostGreeting struct{ prefix string }
+
+func (service *hostGreeting) Greet(name string) (string, error) {
+	return service.prefix + name, nil
+}
+
+// This host-owned middleware proves the package accepts native middleware
+// objects and scopes them to its own route group.
+type requireWorkbenchAccess struct{}
+
+func (requireWorkbenchAccess) Signature() string { return "workbench.require_access" }
+
+func (requireWorkbenchAccess) Handle(ctx contractshttp.Context) {
+	if ctx.Request().Header("X-Workbench-Access") != "allowed" {
+		_ = ctx.Response().Json(http.StatusForbidden, map[string]string{"error": "Workbench access required"}).Abort()
+		return
+	}
+	ctx.Response().Header("X-Workbench-Middleware", "applied")
+	ctx.Request().Next()
+}
+
+func assertFacadeBinding(t *testing.T, app foundation.Application, expected contracts.Service) {
+	t.Helper()
+	resolved, err := packageapi.Resolve(app)
+	if err != nil || resolved != expected {
+		t.Fatalf("explicit resolver binding = %T, want %T; error=%v", resolved, expected, err)
+	}
+	if packagefacades.Skeleton() != expected || appfacades.Skeleton() != expected {
+		t.Fatal("package facade and application facade do not share the current container binding")
+	}
+}
+
+func assertHTTPGreeting(t *testing.T, app foundation.Application, path, expected string) {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	app.MakeRoute().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("GET %s status = %d: %s", path, recorder.Code, recorder.Body.String())
+	}
+	var body struct {
+		Message string `json:"message"`
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Message != expected {
+		t.Fatalf("GET %s message = %q, want %q", path, body.Message, expected)
+	}
+}
+
+func assertHTTPStatus(t *testing.T, app foundation.Application, path string, expected int) *httptest.ResponseRecorder {
+	t.Helper()
+	recorder := httptest.NewRecorder()
+	app.MakeRoute().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+	if recorder.Code != expected {
+		t.Fatalf("GET %s status = %d, want %d: %s", path, recorder.Code, expected, recorder.Body.String())
+	}
+	return recorder
+}
+
+func assertPackageRouteState(t *testing.T, app foundation.Application, path string, expected bool) {
+	t.Helper()
+	found := false
+	for _, route := range app.MakeRoute().GetRoutes() {
+		if route.Path != path {
+			continue
+		}
+		// Native Gin records a GET route as GET|HEAD in its route inventory.
+		for _, method := range strings.Split(route.Method, "|") {
+			if method == http.MethodGet {
+				found = true
+				break
+			}
+		}
+	}
+	if found != expected {
+		t.Fatalf("package GET route %s registered=%t, want %t", path, found, expected)
 	}
 }
 

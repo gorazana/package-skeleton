@@ -1,22 +1,21 @@
-// Package skeleton is a native, configurable Goravel extension template.
-package skeleton
+package services
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"strings"
 	"text/template"
 	"unicode/utf8"
 
+	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
 	"github.com/elcomware/goravel-package-skeleton/contracts"
 	"github.com/elcomware/goravel-package-skeleton/internal/resources"
 )
 
-var ErrDisabled = errors.New("package service is disabled by application configuration")
+var ErrDisabled = contracts.ErrDisabled
 
 type Service struct {
-	options   Options
+	options   packageconfig.Options
 	resources *resources.Loader
 }
 
@@ -24,7 +23,7 @@ var _ contracts.Service = (*Service)(nil)
 
 // New creates the package implementation with explicit options. Application
 // integrations normally resolve contracts.Service through the Goravel provider.
-func New(options Options) (contracts.Service, error) {
+func New(options packageconfig.Options) (contracts.Service, error) {
 	if err := options.Validate(); err != nil {
 		return nil, err
 	}

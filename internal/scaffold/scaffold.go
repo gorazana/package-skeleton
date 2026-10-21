@@ -157,7 +157,7 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: exported(options.Package) + "ServiceProvider", WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	result := Result{Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
 	files, err := collect(root, config, result)
 	if err != nil {
 		return Result{}, err
@@ -217,7 +217,7 @@ func readManifest(root *os.Root) (manifest, error) {
 	if err := validatePackage(config.Source.Package); err != nil {
 		return config, fmt.Errorf("template source: %w", err)
 	}
-	if config.Source.Provider != exported(config.Source.Package)+"ServiceProvider" {
+	if config.Source.Provider != providerName(config.Source.Package) {
 		return config, errors.New("template provider must match the source package identity")
 	}
 	if len(config.Entries) == 0 {
@@ -368,13 +368,33 @@ func transform(text string, source identity, result Result) string {
 		pieces[i] = out.String()
 	}
 	text = strings.Join(pieces, result.Module)
-	return strings.NewReplacer("{{MODULE}}", result.Module, "{{PACKAGE}}", result.Package, "{{PROVIDER}}", result.Provider, "{{DESCRIPTION}}", result.Description, "{{AUTHOR}}", result.Author, "{{MIGRATIONS}}", strconv.FormatBool(result.WithMigrations)).Replace(text)
+	return strings.NewReplacer("{{REPOSITORY}}", RepositoryName(result.Module), "{{MODULE}}", result.Module, "{{PACKAGE}}", result.Package, "{{PROVIDER}}", result.Provider, "{{DESCRIPTION}}", result.Description, "{{AUTHOR}}", result.Author, "{{MIGRATIONS}}", strconv.FormatBool(result.WithMigrations)).Replace(text)
+}
+
+// RepositoryName derives a display name from a module path. A GitHub repository
+// may itself be named v2; a version suffix must come after its owner and name.
+func RepositoryName(module string) string {
+	repository := path.Base(module)
+	if strings.HasPrefix(module, "github.com/") && len(strings.Split(module, "/")) == 3 {
+		return repository
+	}
+	if strings.HasPrefix(repository, "v") {
+		if major, err := strconv.ParseUint(repository[1:], 10, 64); err == nil && major >= 2 {
+			return path.Base(path.Dir(module))
+		}
+	}
+	return repository
 }
 
 func renameIdentity(text, oldName, newName string) string {
 	oldUpper, newUpper := strings.ToUpper(oldName), strings.ToUpper(newName)
 	oldExported, newExported := exported(oldName), exported(newName)
 	return identityToken.ReplaceAllStringFunc(text, func(word string) string {
+		// Published providers share the host's providers namespace. Do not fold
+		// away underscores: parcel and parcel_ must produce distinct Go types.
+		if word == providerName(oldName) {
+			return providerName(newName)
+		}
 		// Underscores separate identity tokens in filenames and environment keys.
 		parts := strings.Split(word, "_")
 		for i, part := range parts {
@@ -698,6 +718,16 @@ func exported(name string) string {
 		}
 	}
 	return strings.Join(parts, "")
+}
+
+// FacadeName is the generated convenience function, independent of the provider
+// type published into the consuming application's shared providers namespace.
+func FacadeName(packageName string) string {
+	return exported(packageName)
+}
+
+func providerName(name string) string {
+	return strings.ToUpper(name[:1]) + name[1:] + "ServiceProvider"
 }
 
 func excluded(name string) bool {

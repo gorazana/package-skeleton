@@ -2,16 +2,14 @@
 package resources
 
 import (
-	"embed"
 	"errors"
 	"io"
 	"io/fs"
 	"os"
 	"strings"
-)
 
-//go:embed stubs
-var bundled embed.FS
+	packageresources "github.com/elcomware/goravel-package-skeleton/resources"
+)
 
 // Loader reads resources from an optional application override directory.
 type Loader struct {
@@ -54,5 +52,5 @@ func (l *Loader) Read(name string) ([]byte, error) {
 		}
 	}
 
-	return bundled.ReadFile("stubs/" + name)
+	return packageresources.ReadStub(name)
 }

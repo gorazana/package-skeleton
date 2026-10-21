@@ -9,6 +9,12 @@
 - One-command workbench setup and serving with dependency preparation, environment creation and preservation of existing application keys.
 - A conventional workbench controller using the registered package service, with native container and Artisan examples verified alongside HTTP and SQLite behavior.
 - Generic public-facing setup instructions, with GitHub template creation and optional separate-directory generation.
+- Owner-first initialization with derived module paths, optional flag prefills, `--yes` automation, and `y/N/e` confirmation.
+- A package facade and an application facade, provider, service, controller, and SQLite ORM model in the workbench.
+- Workbench commands and verification isolated in `workbench/`; package Artisan commands organized under `app/console/commands/`.
+- Concise generic READMEs for the template, generated package, and workbench, with separate repository and Go package identities.
 - Reproducible package, generation, host and workbench verification.
-
-This section describes development work; it is not a released version or a claim that every verification job has passed. See repository evidence and CI for the tested state.
+- Package implementation organized under `app/` with a thin root API, typed `config/`, explicit `routes/`, package-owned ORM model/actions/queries, and opt-in native HTTP components.
+- Editable configuration and bundled stubs organized in `config/` and `resources/`, with environment-backed scalar settings and typed route middleware.
+- Separate unit, feature, native end-to-end, and workbench tests; architecture and frontend guides for larger packages.
+- Exact root provider identities and distinct published provider names for generated identifiers containing underscores; invalid nil middleware is rejected during configuration.

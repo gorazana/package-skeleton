@@ -1,30 +1,21 @@
 GO ?= go
+GOFMT ?= gofmt
 
-.PHONY: test integration vet format format-check verify workbench-test workbench-setup workbench-serve
+.PHONY: test integration vet format format-check verify
 
 test:
 	$(GO) test -race -count=1 ./...
 
 vet:
 	$(GO) vet ./...
-	cd workbench && $(GO) vet ./...
 
 format:
-	gofmt -w .
+	find . -path './workbench' -prune -o -type f -name '*.go' -exec $(GOFMT) -w {} +
 
 format-check:
-	@test -z "$$(gofmt -l .)" || (echo 'Run make format'; exit 1)
+	@files="$$(find . -path './workbench' -prune -o -type f -name '*.go' -exec $(GOFMT) -l {} +)" || exit 1; if test -n "$$files"; then printf '%s\n' "$$files"; echo 'Run make format'; exit 1; fi
 
 integration:
-	$(GO) test -tags=integration -count=1 ./tests/integration
+	$(GO) test -tags=integration -count=1 ./tests/e2e
 
-workbench-test:
-	cd workbench && $(GO) test -race -count=1 ./...
-
-workbench-setup:
-	$(GO) run ./cmd/workbench setup
-
-workbench-serve:
-	$(GO) run ./cmd/workbench serve
-
-verify: format-check vet test integration workbench-test
+verify: format-check vet test integration

@@ -17,22 +17,7 @@
       "source": "go.sum"
     },
     {
-      "source": "options.go"
-    },
-    {
-      "source": "options_test.go"
-    },
-    {
-      "source": "service.go"
-    },
-    {
-      "source": "service_test.go"
-    },
-    {
       "source": "service_provider.go"
-    },
-    {
-      "source": "service_provider_test.go"
     },
     {
       "source": "LICENSE"
@@ -59,10 +44,10 @@
       "source": "contracts"
     },
     {
-      "source": "commands"
+      "source": "app"
     },
     {
-      "source": "cmd/workbench"
+      "source": "facades"
     },
     {
       "source": "database"
@@ -83,7 +68,7 @@
       "source": "internal/resources"
     },
     {
-      "source": "tests/integration"
+      "source": "tests/e2e"
     },
     {
       "source": ".github"
@@ -112,6 +97,30 @@
     {
       "source": "README.package.md",
       "target": "README.md"
+    },
+    {
+      "source": "package.go"
+    },
+    {
+      "source": "config"
+    },
+    {
+      "source": "routes"
+    },
+    {
+      "source": "internal/container"
+    },
+    {
+      "source": "tests/unit"
+    },
+    {
+      "source": "tests/feature"
+    },
+    {
+      "source": "docs/ARCHITECTURE.md"
+    },
+    {
+      "source": "docs/FRONTEND.md"
     }
   ],
   "cleanup": [

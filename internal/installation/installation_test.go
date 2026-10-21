@@ -66,9 +66,9 @@ func TestNewAndGroupsDoNotRequireApplicationSources(t *testing.T) {
 	}
 	groups := host.Groups()
 	want := map[string]map[string]string{
-		"config":     {"resources/publish/config.go.stub": filepath.Join(root, "config", "skeleton.go")},
+		"config":     {"config/skeleton.go.stub": filepath.Join(root, "config", "skeleton.go")},
 		"provider":   {"resources/publish/provider.go.stub": filepath.Join(root, "app", "providers", "skeleton_service_provider.go")},
-		"stubs":      {"internal/resources/stubs/greeting.stub": filepath.Join(root, "custom", "stubs", "greeting.stub")},
+		"stubs":      {"resources/stubs/greeting.stub": filepath.Join(root, "custom", "stubs", "greeting.stub")},
 		"migrations": {"database/migrations/create_skeleton_records.go": filepath.Join(root, "database", "migrations", "create_skeleton_records.go")},
 	}
 	for group, paths := range want {

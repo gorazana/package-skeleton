@@ -1,4 +1,4 @@
-package skeleton
+package unit_test
 
 import (
 	"errors"
@@ -8,6 +8,8 @@ import (
 	"github.com/elcomware/goravel-package-skeleton/contracts"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
+
+	packageapi "github.com/elcomware/goravel-package-skeleton"
 )
 
 // This is a narrow provider boundary adapter, not an application integration
@@ -37,8 +39,8 @@ func (a *providerApp) Make(_ any) (any, error) {
 
 func TestProviderResolvesHostConfiguration(t *testing.T) {
 	app := &providerApp{configuration: testConfig(t, map[string]any{"greeting": "Salut"}), base: t.TempDir()}
-	(&ServiceProvider{}).Register(app)
-	svc, err := Resolve(app)
+	(&packageapi.ServiceProvider{}).Register(app)
+	svc, err := packageapi.Resolve(app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,8 +56,10 @@ func (*customService) Greet(name string) (string, error) { return "Custom " + na
 
 func TestProviderAllowsApplicationFactoryReplacement(t *testing.T) {
 	app := &providerApp{base: t.TempDir()}
-	(&ServiceProvider{Factory: func(_ foundation.Application, _ Options) (contracts.Service, error) { return &customService{}, nil }}).Register(app)
-	svc, err := Resolve(app)
+	(&packageapi.ServiceProvider{Factory: func(_ foundation.Application, _ packageapi.Options) (contracts.Service, error) {
+		return &customService{}, nil
+	}}).Register(app)
+	svc, err := packageapi.Resolve(app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,8 +71,16 @@ func TestProviderAllowsApplicationFactoryReplacement(t *testing.T) {
 
 func TestResolveReportsUnregisteredOrIncorrectService(t *testing.T) {
 	for _, app := range []*providerApp{{err: errors.New("binding absent")}, {value: "wrong type"}, {value: nil}} {
-		if _, err := Resolve(app); err == nil {
+		if _, err := packageapi.Resolve(app); err == nil {
 			t.Fatal("invalid container result accepted")
 		}
+	}
+}
+
+func TestResolveRejectsTypedNilService(t *testing.T) {
+	var missing *customService
+	app := &providerApp{value: missing}
+	if service, err := packageapi.Resolve(app); err == nil {
+		t.Fatalf("typed nil container result accepted as a service: %T", service)
 	}
 }

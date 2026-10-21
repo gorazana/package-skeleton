@@ -16,6 +16,18 @@ import (
 
 const generatedKey = "12345678901234567890123456789012"
 
+func TestWorkspaceValidationUsesWorkbenchDirectory(t *testing.T) {
+	root := fixture(t, "APP_KEY=\n")
+	if err := validateWorkspace(filepath.Join(root, "workbench")); err != nil {
+		t.Fatalf("valid workbench directory was rejected: %v", err)
+	}
+	for _, directory := range []string{root, t.TempDir()} {
+		if err := validateWorkspace(directory); err == nil {
+			t.Errorf("accepted %q as the workbench working directory", directory)
+		}
+	}
+}
+
 // These tests use real temporary files. Only child processes are substituted:
 // downloading modules and launching a long-running server are external effects.
 func TestSetupPreparesFreshWorkbench(t *testing.T) {
@@ -345,7 +357,7 @@ func TestHelpAndInvalidArgumentsDoNotPrepareAnything(t *testing.T) {
 			if code := app.run(context.Background(), example.args); code != example.code {
 				t.Errorf("exit = %d, want %d: %s", code, example.code, output.String())
 			}
-			if called || !strings.Contains(output.String(), "go run ./cmd/workbench serve") {
+			if called || !strings.Contains(output.String(), "go run -C workbench ./cmd/workbench serve") {
 				t.Fatalf("help/usage should show the first-run command without launching children: %s", output.String())
 			}
 		})
@@ -404,7 +416,7 @@ func fixture(t *testing.T, template string) string {
 
 func testApplication(root string, output io.Writer, execute commandRunner) application {
 	return application{
-		root: root, goBinary: "test-go", environment: []string{"PATH=/test/bin", "CUSTOM_ENV=kept"},
+		workbench: filepath.Join(root, "workbench"), goBinary: "test-go", environment: []string{"PATH=/test/bin", "CUSTOM_ENV=kept"},
 		stdin: strings.NewReader(""), stdout: output, stderr: output, execute: execute,
 	}
 }

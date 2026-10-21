@@ -16,7 +16,7 @@ func TestHelpSucceedsWithoutMetadata(t *testing.T) {
 	if code := run([]string{"--help"}, tempDir(t), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit=%d, error=%s", code, &stderr)
 	}
-	for _, flag := range []string{"module", "package", "output", "description", "author", "with-migrations", "dry-run", "interactive", "in-place"} {
+	for _, flag := range []string{"owner", "name", "yes", "module", "package", "output", "description", "author", "with-migrations", "dry-run", "interactive", "in-place"} {
 		if !strings.Contains(stdout.String(), flag) {
 			t.Errorf("help omits %s", flag)
 		}
@@ -37,37 +37,40 @@ func TestCLIRejectsUnknownFlagsAndPositionalArguments(t *testing.T) {
 	}
 }
 
-func TestFlagOnlyCLIReportsMissingRequiredMetadata(t *testing.T) {
-	var stdout, stderr bytes.Buffer
-	if code := run([]string{"--dry-run"}, tempDir(t), &stdout, &stderr); code == 0 {
-		t.Fatal("missing flags accepted")
+func TestPartialFlagsStartTheWizard(t *testing.T) {
+	source := wizardFixture(t)
+	before := snapshotTree(t, source)
+	code, stdout, stderr := runTranscript(t, []string{"--dry-run"}, source, "acme\n"+strings.Repeat("\n", 5)+"y\n")
+	if code != 0 || !strings.Contains(stdout, "GitHub username or organization") || !strings.Contains(stdout, "Dry run complete") {
+		t.Fatalf("exit=%d, error=%s, output=%s", code, stderr, stdout)
 	}
-	if !strings.Contains(stderr.String(), "module") {
-		t.Fatalf("unexpected error: %s", &stderr)
-	}
+	assertTreeUnchanged(t, source, before)
 }
 
 func TestNoArgumentsOffersDefaultsAndConfiguresOnlyAfterConfirmation(t *testing.T) {
 	source := wizardFixture(t)
-	code, stdout, stderr := runTranscript(t, nil, source, strings.Repeat("\n", 6)+"configure\n")
+	code, stdout, stderr := runTranscript(t, nil, source, "acme\n"+strings.Repeat("\n", 5)+"y\n")
 	if code != 0 {
 		t.Fatalf("exit=%d, error=%s, output=%s", code, stderr, stdout)
 	}
 	for _, suggestion := range []string{
-		"Repository name [goravel-example]", "Go module path [github.com/your-org/goravel-example]",
+		"GitHub username or organization:", "Repository name [goravel-example]",
 		"Go package identifier [example]",
 		"Description [Package defaults]", "Author [Package contributors]", "[y/N]",
-		"Configure, edit, or cancel", "Configured package", source, "template.json",
-		"go run ./cmd/workbench serve",
+		"Apply changes? [y/N/e]", "y configure", "n cancel", "e edit", "Configured package", source,
+		"Module: github.com/acme/goravel-example", "Provider: example.ServiceProvider", "Facade: facades.Example()",
+		"go run -C workbench ./cmd/workbench serve",
 	} {
 		if !strings.Contains(stdout, suggestion) {
 			t.Errorf("missing %q in %s", suggestion, stdout)
 		}
 	}
-	if strings.Contains(stdout, "Output directory [") {
-		t.Fatalf("in-place wizard asks for a copy destination: %s", stdout)
+	for _, omitted := range []string{"Output directory [", "Go module path [", "your-org", "template.json", "README.package.md", "cmd/configure/main.go"} {
+		if strings.Contains(stdout, omitted) {
+			t.Errorf("ordinary wizard includes unnecessary or misleading detail %q: %s", omitted, stdout)
+		}
 	}
-	assertGenerated(t, source, "github.com/your-org/goravel-example", "example", false)
+	assertGenerated(t, source, "github.com/acme/goravel-example", "example", false)
 	for _, removed := range []string{"template.json", "README.package.md", "cmd/configure/main.go"} {
 		if _, err := os.Lstat(filepath.Join(source, filepath.FromSlash(removed))); !os.IsNotExist(err) {
 			t.Errorf("template-only file %s was not removed: %v", removed, err)
@@ -80,7 +83,7 @@ func TestNoArgumentsEOFDoesNotCreateFiles(t *testing.T) {
 	source := wizardFixture(t)
 	before := snapshotTree(t, source)
 	code, stdout, stderr := runTranscript(t, nil, source, "")
-	if code == 0 || !strings.Contains(stdout, "Repository name") || !strings.Contains(stderr, "end of input") {
+	if code == 0 || !strings.Contains(stdout, "GitHub username or organization") || !strings.Contains(stderr, "end of input") {
 		t.Fatalf("exit=%d, error=%s, output=%s", code, stderr, stdout)
 	}
 	assertNoGeneratedFiles(t, source)

@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-func TestExecutableHelp(t *testing.T) {
+func TestExecutableRunsFromWorkbenchDirectory(t *testing.T) {
 	binary := filepath.Join(t.TempDir(), "workbench-command")
 	if runtime.GOOS == "windows" {
 		binary += ".exe"
@@ -28,12 +28,41 @@ func TestExecutableHelp(t *testing.T) {
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build workbench command: %v\n%s", err, output)
 	}
-	cmd := exec.Command(binary, "--help")
-	cmd.Dir = t.TempDir()
-	output, err := cmd.CombinedOutput()
-	if err != nil || !strings.Contains(string(output), "go run ./cmd/workbench serve") {
-		t.Fatalf("help failed: %v\n%s", err, output)
-	}
+	t.Run("help works outside a workspace", func(t *testing.T) {
+		cmd := exec.Command(binary, "--help")
+		cmd.Dir = t.TempDir()
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("help failed: %v\n%s", err, output)
+		}
+		for _, usage := range []string{
+			"go run -C workbench ./cmd/workbench serve",
+			"go run ./cmd/workbench serve",
+		} {
+			if !strings.Contains(string(output), usage) {
+				t.Errorf("help does not include %q:\n%s", usage, output)
+			}
+		}
+	})
+	t.Run("setup resolves the parent package", func(t *testing.T) {
+		root := fixture(t, "APP_KEY=fixture-key\nCUSTOM_SETTING=preserved\n")
+		workbench := filepath.Join(root, "workbench")
+		cmd := exec.Command(binary, "setup")
+		cmd.Dir = workbench
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("setup from workbench failed: %v\n%s", err, output)
+		}
+		if got := readFile(t, filepath.Join(workbench, ".env")); got != "APP_KEY=fixture-key\nCUSTOM_SETTING=preserved\n" {
+			t.Fatalf("setup did not preserve the environment: %q", got)
+		}
+		if !strings.Contains(string(output), "Workbench is ready.") || strings.Contains(string(output), "fixture-key") {
+			t.Fatalf("setup did not report success or disclosed its key:\n%s", output)
+		}
+		if _, err := os.Stat(filepath.Join(root, ".env")); !os.IsNotExist(err) {
+			t.Fatalf("setup wrote outside the workbench: %v", err)
+		}
+	})
 }
 
 func TestExecuteCommandPreservesDirectoryEnvironmentAndStreams(t *testing.T) {

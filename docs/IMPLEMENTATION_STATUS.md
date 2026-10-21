@@ -1,6 +1,6 @@
 # Implementation status
 
-Plan: docs/superpowers/plans/2026-10-21-goravel-package-skeleton.md
+Plans: initial native package implementation and [package experience revision](superpowers/plans/2026-10-22-package-experience.md).
 
 ## Decisions
 
@@ -21,7 +21,9 @@ Plan: docs/superpowers/plans/2026-10-21-goravel-package-skeleton.md
 - Task 6: interactive in-place initialization implemented, with editable defaults, explicit cleanup, rollback and generated-package acceptance checks.
 - Task 7: one-command workbench setup and serving implemented, with native key generation, environment preservation, a conventional sample controller and real container/Artisan verification.
 
-The local `make verify` gate passes for this implementation, and module tidy leaves both modules unchanged. A fresh in-place generated package also passed terminal initialization, first-run HTTP serving, interruption and repeat-setup checks. GitHub Actions records verification of each pushed commit.
+Package verification uses `make verify`; application verification uses `make -C workbench verify`. A fresh in-place generated package also passed terminal initialization, first-run HTTP serving, interruption and repeat-setup checks. GitHub Actions records verification of each pushed commit.
 
-See [VERIFICATION.md](VERIFICATION.md) for the initial source verification record.
+The experience revision adds owner/repository prompts, short confirmation choices, package and application facades, and workbench-owned commands and CI checks. Package implementation now follows an `app/` structure with providers, services, models, actions, queries, console commands, and native HTTP components. Configuration, routes, migrations, and editable resources have their own conventional locations. Unit, native feature, process acceptance, and workbench tests demonstrate registration and application overrides. Frontend directories and guides describe optional native views, templ, and Inertia integration; those optional profiles are not implemented or browser-tested by the base template.
+
+See [VERIFICATION.md](VERIFICATION.md) for the current local verification record.
 The repository is unreleased; no version tag is implied by implementation status.

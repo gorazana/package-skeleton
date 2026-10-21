@@ -62,9 +62,9 @@ func New(paths packages.Paths, stubDirectory string) (Host, error) {
 // Source paths are relative to the package directory; targets are absolute.
 func (h Host) Groups() map[string]map[string]string {
 	return map[string]map[string]string{
-		"config":     {"resources/publish/config.go.stub": h.ConfigFile},
+		"config":     {"config/" + metadata.Name + ".go.stub": h.ConfigFile},
 		"provider":   {"resources/publish/provider.go.stub": h.ProviderFile},
-		"stubs":      {"internal/resources/stubs/greeting.stub": filepath.Join(h.StubDirectory, "greeting.stub")},
+		"stubs":      {"resources/stubs/greeting.stub": filepath.Join(h.StubDirectory, "greeting.stub")},
 		"migrations": {"database/migrations/" + metadata.MigrationFile: h.MigrationFile},
 	}
 }
