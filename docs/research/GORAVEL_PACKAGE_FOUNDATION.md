@@ -185,8 +185,8 @@ available to its next Go build. HTTP tests exercise the registered route, and
 migration tests use a temporary SQLite database in an isolated process. The
 workbench does not become a transitive runtime dependency of a consuming app.
 
-This is the initial workbench implementation requested for the skeleton. A
-separate `github.com/elcomware/goravel-workbench` could later extract repeated
+This is the skeleton's initial workbench implementation. A
+separate `goravel-workbench` package could later extract repeated
 test-host utilities after more than one package needs them. No unverified
 external workbench package is required or automatically installed.
 

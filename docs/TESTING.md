@@ -29,7 +29,26 @@ Installation tests run Goravel's actual source modification helpers against temp
 
 The workbench tests exercise real HTTP and SQLite behavior. A copied workbench also publishes a migration through native Artisan, adds an application-only column, and proves that the published source runs exactly once and can roll back. Goravel's `foundation.NewApplication()` returns the framework's process-global app, and even container factories use that global. Full host cases therefore run in fresh processes rather than treating repeated constructors as isolation.
 
+### Template authoring checks
+
+These checks belong to the upstream skeleton. Initialization removes the
+configurator and its generation tests from the resulting package, which retains
+its runtime, installation, integration and workbench tests.
+
 Generator tests validate metadata, manifest boundaries, safe destination creation and generated module identity. The generated package and its workbench must also compile and pass their tests; a green template does not prove renamed imports work.
+
+The authoring CLI tests exercise interactive defaults, editable answers, cancellation,
+end-of-input handling and scripted JSON output. In-place initialization also needs
+coverage for its cleanup plan, preservation of unrelated files and Git metadata,
+destination conflicts, dry runs and recovery after a failed write. Native generated
+acceptance covers both in-place initialization and separate-directory generation.
+
+### Workbench setup checks
+
+The retained workbench command has separate tests for dependency/build failures, environment
+creation, missing-key initialization and repeat setup without replacing existing
+settings. These command tests complement the native HTTP and SQLite integration
+tests; they do not replace a real application boot.
 
 ## Environment limits
 

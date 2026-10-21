@@ -21,9 +21,13 @@ The included workbench is a separate, runnable Goravel module with a local modul
 replacement pointing at this package. Optional Inertia integration has its own
 requirements; see [Inertia](docs/INERTIA.md).
 
+The shell examples use a Bash-compatible shell on Linux or macOS, or Git Bash / WSL
+on Windows. Start each section from the directory it names. Artisan commands run
+from a Goravel application's root; the package root itself is a Go library.
+
 ## Start developing this package
 
-If you just generated this directory, its module, Go package, setup references,
+If you just initialized this directory, its module, Go package, setup references,
 configuration names, commands, providers, migrations and workbench already use
 your chosen identity. Open this directory in your editor and develop the package
 here. The greeting service is starter behavior to replace with your own features.
@@ -34,36 +38,51 @@ or publishing a release. The workbench imports this package using
 From the package root:
 
 ```sh
-cd workbench
-cp .env.example .env
-go mod download
-go run . artisan key:generate
-go run . artisan skeleton:greet Ada
-go run .
+go run ./cmd/workbench serve
 ```
 
-The command prints `Hello, Ada!`. With the server running, open
-`http://127.0.0.1:3000/skeleton?name=Ada` to exercise the package through HTTP.
-Stop it with Ctrl-C, edit the package source, then run it again.
+The command prepares the package and workbench dependencies, creates
+`workbench/.env` if needed, generates a missing application key, and starts the
+native Goravel server from the correct directory. Existing environment settings
+and nonempty keys are preserved. There is no need to copy environment files or
+run separate dependency and key-generation commands.
 
-The workbench includes the real Goravel framework, an HTTP route and optional
-SQLite migrations. See [workbench documentation](workbench/README.md) for
+With the server running, open
+`http://127.0.0.1:3000/skeleton?name=Ada` to exercise the package through HTTP.
+The response is `{"message":"Hello, Ada!"}`. Stop it with Ctrl-C, edit the package
+source, then run the same command again. Your terminal stays in the package root.
+
+To prepare dependencies and environment without starting a server, run
+`go run ./cmd/workbench setup`. `install` is an alias for `setup`. The workbench
+command remains part of this package after the one-time initializer is removed.
+
+The workbench includes the real Goravel framework, your registered service provider,
+a sample controller under `workbench/app/http/controllers/`, its HTTP routes, native Artisan
+commands and optional SQLite migrations. The controller uses the package through
+the framework container, so application overrides apply to the example too.
+See [workbench documentation](workbench/README.md) for
 configuration, publishing and integration checks, and [Extending the package](docs/EXTENDING.md)
 for where to implement your functionality.
 
 From this package's root, `make verify` runs the combined package and workbench
-checks. Generation does not initialize Git or create a remote repository; commit
-this directory into its own repository when you are ready to publish it.
+checks. Initialization preserves existing Git metadata. Check that your remote
+points at your own repository before committing and pushing your package.
 
 ## Install into a Goravel application
 
-After this module is available from its repository, run these commands from a
-consuming Goravel application's root:
+The workbench already registers this package's provider. To install the package
+into a separate Goravel application, first make the module available from its
+repository. Then run this command from the **consuming application's root**:
 
 ```sh
-go get {{MODULE}}
-go run . artisan package:install {{MODULE}}
+go run . artisan package:install {{MODULE}}@main
 ```
+
+`@main` selects the development branch; replace it if your branch has another
+name. For a release, use an existing version tag such as `@v0.1.0` instead.
+The command downloads the module and runs native setup. For a private repository,
+configure Git credentials and Go's `GOPRIVATE` setting for the module before
+installation.
 
 Rebuild or restart the host after installation. Native setup registers the package
 provider in the host source. Modern `bootstrap/providers.go` and legacy
@@ -101,6 +120,10 @@ See [configuration and customization](docs/CONFIGURATION.md).
 
 The package publication command uses native Goravel publishing, then synchronizes
 Go provider and migration registrations:
+
+Run these commands from **`workbench/` or a consuming Goravel application's root**.
+If you are in this package's root after using the workbench helper, first run
+`cd workbench`.
 
 ```sh
 go run . artisan skeleton:publish --tag=config
@@ -142,7 +165,7 @@ go vet ./...
 go test -tags=integration ./tests/integration
 ```
 
-Run workbench tests from its module directory:
+Starting again from the package root, run workbench tests in its module directory:
 
 ```sh
 cd workbench
@@ -150,9 +173,10 @@ go test ./...
 go vet ./...
 ```
 
-The package retains runtime, publication, and integration tests. The authoring
-configurator and template-generation tests are kept in the upstream template.
-Generation itself does not install dependencies, run tests, or create Git commits.
+The package retains runtime, publication, and integration tests. The one-time
+configurator and template-generation tests are removed during initialization.
+The workbench setup command prepares dependencies and environment; it does not
+run the verification suite or create Git commits.
 
 - [Testing and compatibility](docs/TESTING.md)
 - [Extending the package](docs/EXTENDING.md)

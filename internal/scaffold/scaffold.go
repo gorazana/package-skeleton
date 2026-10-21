@@ -27,8 +27,9 @@ import (
 	"unicode/utf8"
 )
 
-// Options describes the new package. Output must be a new directory whose
-// parent already exists, outside the template's source directory.
+// Options describes the new package. InPlace rewrites the source checkout.
+// Otherwise Output must be a new directory outside the template source whose
+// parent already exists. InPlace and Output are mutually exclusive.
 type Options struct {
 	Module         string
 	Package        string
@@ -37,6 +38,7 @@ type Options struct {
 	Author         string
 	WithMigrations bool
 	DryRun         bool
+	InPlace        bool
 }
 
 // Result describes either the generated package or a validated dry run.
@@ -50,7 +52,9 @@ type Result struct {
 	Provider       string   `json:"provider"`
 	WithMigrations bool     `json:"with_migrations"`
 	DryRun         bool     `json:"dry_run"`
+	InPlace        bool     `json:"in_place"`
 	Files          []string `json:"files"`
+	Removed        []string `json:"removed,omitempty"`
 }
 
 type manifest struct {
@@ -58,6 +62,7 @@ type manifest struct {
 	Source   identity `json:"source"`
 	Defaults defaults `json:"defaults"`
 	Entries  []entry  `json:"entries"`
+	Cleanup  []string `json:"cleanup,omitempty"`
 }
 type identity struct {
 	Module   string `json:"module"`
@@ -74,9 +79,11 @@ type entry struct {
 	Optional bool   `json:"optional,omitempty"`
 }
 type file struct {
-	name string
-	data []byte
-	mode fs.FileMode
+	name       string
+	source     string
+	sourceInfo fs.FileInfo
+	data       []byte
+	mode       fs.FileMode
 }
 
 var packageName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -87,8 +94,8 @@ var identityToken = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 var reference = regexp.MustCompile("(?:https?://|ssh://|git@|[A-Za-z0-9.-]+\\.[A-Za-z]{2,}/)[^\\s\"'<>`\\[\\]{}()]+")
 
 // Generate validates metadata and every selected file before making any writes.
-// It stages the complete result, then exclusively creates the output directory.
-// Existing destinations, including empty directories, are always refused.
+// It stages the complete result, then either exclusively creates Output or
+// rewrites the selected source files in place with rollback on ordinary errors.
 func Generate(source string, options Options) (Result, error) {
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
@@ -96,7 +103,10 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validatePackage(options.Package); err != nil {
 		return Result{}, err
 	}
-	if options.Output == "" {
+	if options.InPlace && options.Output != "" {
+		return Result{}, errors.New("in-place and output are mutually exclusive")
+	}
+	if !options.InPlace && options.Output == "" {
 		return Result{}, errors.New("output is required")
 	}
 	if err := validateText("description", options.Description); err != nil {
@@ -109,18 +119,21 @@ func Generate(source string, options Options) (Result, error) {
 	if err != nil {
 		return Result{}, fmt.Errorf("source path: %w", err)
 	}
-	output, err := filepath.Abs(options.Output)
-	if err != nil {
-		return Result{}, fmt.Errorf("output path: %w", err)
-	}
-	if within(source, output) {
-		return Result{}, errors.New("output must be outside the source directory")
-	}
 	if err := noSymlinks(source); err != nil {
 		return Result{}, fmt.Errorf("source: %w", err)
 	}
-	if err := validateDestination(output); err != nil {
-		return Result{}, err
+	output := source
+	if !options.InPlace {
+		output, err = filepath.Abs(options.Output)
+		if err != nil {
+			return Result{}, fmt.Errorf("output path: %w", err)
+		}
+		if within(source, output) {
+			return Result{}, errors.New("output must be outside the source directory")
+		}
+		if err := validateDestination(output); err != nil {
+			return Result{}, err
+		}
 	}
 	root, err := os.OpenRoot(source)
 	if err != nil {
@@ -144,7 +157,7 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: exported(options.Package) + "ServiceProvider", WithMigrations: options.WithMigrations, DryRun: options.DryRun, Files: []string{}}
+	result := Result{Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: exported(options.Package) + "ServiceProvider", WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
 	files, err := collect(root, config, result)
 	if err != nil {
 		return Result{}, err
@@ -152,7 +165,18 @@ func Generate(source string, options Options) (Result, error) {
 	for _, f := range files {
 		result.Files = append(result.Files, f.name)
 	}
-	if !options.DryRun {
+	if options.InPlace {
+		plan, err := planInPlace(root, config, files)
+		if err != nil {
+			return Result{}, err
+		}
+		result.Removed = plan.removed
+		if !options.DryRun {
+			if err := publishInPlace(root, plan, files); err != nil {
+				return Result{}, err
+			}
+		}
+	} else if !options.DryRun {
 		if err := publish(output, files); err != nil {
 			return Result{}, err
 		}
@@ -207,6 +231,11 @@ func readManifest(root *os.Root) (manifest, error) {
 			if err := portablePath(e.Target); err != nil {
 				return config, fmt.Errorf("manifest target %q: %w", e.Target, err)
 			}
+		}
+	}
+	for _, name := range config.Cleanup {
+		if err := validateCleanup(name); err != nil {
+			return config, fmt.Errorf("manifest cleanup %q: %w", name, err)
 		}
 	}
 	return config, nil
@@ -301,7 +330,7 @@ func collect(root *os.Root, config manifest, result Result) ([]file, error) {
 					return fmt.Errorf("generated Go file %s is invalid: %w", destination, err)
 				}
 			}
-			files = append(files, file{name: destination, data: data, mode: 0644 | (info.Mode().Perm() & 0111)})
+			files = append(files, file{name: destination, source: name, sourceInfo: info, data: data, mode: 0644 | (info.Mode().Perm() & 0111)})
 			return nil
 		})
 		if err != nil {

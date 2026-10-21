@@ -1,20 +1,21 @@
+GO ?= go
+
 .PHONY: setup serve test commands migrate rollback
 
 setup:
-	go mod download
-	@if test ! -f .env; then cp .env.example .env; go run . artisan key:generate; fi
+	cd .. && $(GO) run ./cmd/workbench setup
 
 serve:
-	go run .
+	cd .. && $(GO) run ./cmd/workbench serve
 
 test:
-	go test ./...
+	$(GO) test ./...
 
-commands:
-	go run . artisan list
+commands: setup
+	$(GO) run . artisan list
 
-migrate:
-	WORKBENCH_MIGRATIONS=true go run . artisan migrate
+migrate: setup
+	WORKBENCH_MIGRATIONS=true $(GO) run . artisan migrate
 
-rollback:
-	WORKBENCH_MIGRATIONS=true go run . artisan migrate:rollback
+rollback: setup
+	WORKBENCH_MIGRATIONS=true $(GO) run . artisan migrate:rollback

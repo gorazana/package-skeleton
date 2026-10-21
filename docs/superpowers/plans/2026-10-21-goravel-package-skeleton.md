@@ -1,8 +1,8 @@
 # Goravel Package Skeleton Implementation Plan
 
-> **For agentic workers:** Use superpowers:executing-plans for integration; independent generator/resource tasks may run in parallel under the same interfaces. Record results in `docs/IMPLEMENTATION_STATUS.md`.
+This plan records the initial implementation scope. Completed work and verification are recorded in [the implementation status](../../IMPLEMENTATION_STATUS.md).
 
-**Goal:** Deliver a verified, configurable Goravel package template locally and in the authorized GitHub account.
+**Goal:** Provide a verified, configurable Goravel package template with reproducible local and CI checks.
 
 **Architecture:** A thin native Goravel provider, typed example service and embedded resources; native setup/publish integration selects application overrides. A separate authoring command generates a new compilable package from a reviewed manifest.
 
@@ -15,7 +15,6 @@
 - Module: github.com/elcomware/goravel-package-skeleton; package: skeleton.
 - Native Goravel lifecycle and publication; no PHP runtime emulation.
 - Preserve application customizations; no automatic schema execution or destructive uninstall.
-- Source under the user's requested laptop directory; GitHub template starts private.
 - Core floor Go 1.25.0 and framework v1.18.0; optional Inertia has a separate documented floor.
 
 ## Review Focus
@@ -67,11 +66,11 @@ Files: README, research guide, publication/extension/testing/release docs, CI, l
 - [ ] Record researched versions, source links, actual framework differences and Inertia boundaries.
 - [ ] Add CI with formatting, vet, tests/race, compatibility matrix and dependency updates.
 - [ ] Independent code review; resolve material findings with regression tests.
-- [ ] Verify exact final state in scratch and on the authorized laptop.
-- [ ] Commit, create private GitHub template under elcomware, push and inspect CI.
+- [ ] Verify the final source state locally and through the supported CI matrix.
+- [ ] Publish the verified source as a GitHub template and inspect CI for that commit.
 - [ ] Report concrete results and any remaining runtime/CI limitations.
 
-## Task 5: Real Goravel workbench (user addition)
+## Task 5: Real Goravel workbench
 
 Files owned by workbench implementer: `workbench/` only.
 

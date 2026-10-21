@@ -9,4 +9,4 @@
 
 Use Go module semantic import versioning for a future major version v2 or later. Explain migrations and API changes before consumers upgrade. Pin important dependencies, review updates and avoid committing credentials, local databases, application logs or generated binaries.
 
-The template workflow does not automatically merge dependency pull requests, change repository visibility, push changelog commits, or publish releases. The repository's initial private visibility is separate from its MIT license.
+The template workflow does not automatically merge dependency pull requests, push changelog commits, or publish releases. Repository access settings and release publication are managed separately from the package's MIT license.

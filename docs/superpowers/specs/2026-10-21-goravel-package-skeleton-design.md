@@ -1,8 +1,8 @@
 # Goravel package skeleton design
 
-## Intent and authority
+## Intent
 
-Build `github.com/elcomware/goravel-package-skeleton` as the reusable foundation for Elcomware's **Goravel extension packages**. The user explicitly authorized researching Goravel, Inertia, Laravel and Spatie, then creating the package in `/home/elcomware/Development/goland/goravel-packages`. Their subsequent requirements make application customization and native Goravel integration mandatory. This is a new repository; preserve all existing laptop work. Use the authenticated elcomware account for this repository without changing the active account used by other work.
+Build `github.com/elcomware/goravel-package-skeleton` as a reusable foundation for **Goravel extension packages**. Application customization and native Goravel integration are core requirements. Goravel, Inertia, Laravel and Spatie provide the technical and package-authoring references documented in [the foundation research](../../research/GORAVEL_PACKAGE_FOUNDATION.md).
 
 ## Baseline
 
@@ -10,7 +10,7 @@ Build `github.com/elcomware/goravel-package-skeleton` as the reusable foundation
 - Goravel's provider lifecycle, container, Artisan, publication, setup and AST modification APIs are authoritative. Do not recreate Laravel's runtime or a parallel framework.
 - Keep Inertia optional. Its stable v1.18.0 module requires Go 1.26.1; document its actual tagged APIs and avoid executing its frontend installer during core package installation.
 - Root Go package `skeleton`, binding `github.com/elcomware/goravel-package-skeleton.service`, configuration namespace `skeleton`.
-- MIT license. New GitHub repository starts private and is marked as a template; no release tag is implied by a green build.
+- MIT license and a reusable GitHub template; no release tag is implied by a green build.
 
 ## Architecture
 
@@ -32,7 +32,9 @@ Existing files are preserved unless `--force` is explicitly requested. Validate 
 
 ## Generator
 
-A standard-library Go CLI at `cmd/configure` generates a new package into a new destination. It accepts module path, Go package identifier, description, author, optional migration enablement and dry run. A reviewed manifest limits copied files. It changes the module, package identifiers, configuration namespace, environment prefix, publishing tags, provider names and links consistently. Preserve source; refuse existing destinations, invalid paths/names, symlinks and malformed metadata. Validate and stage output before publishing it. No implicit Git operations, network installs or test-success claims.
+A standard-library Go CLI at `cmd/configure` initializes the current checkout through interactive questions with editable defaults and a final configure/edit/cancel step. It accepts module path, Go package identifier, description, author, optional migration enablement and dry run. A reviewed manifest selects package files and explicitly lists template-only cleanup paths. It changes the module, package identifiers, configuration namespace, environment prefix, publishing tags, provider names and links consistently. Validate and stage the complete result before changing files, preserve Git metadata and unrelated local/runtime files, and restore original files if a normal write fails. Scripted in-place mutation requires `--in-place`; `--output` retains separate-directory generation and refuses existing destinations. Both modes reject invalid paths/names, affected symlinks and malformed metadata. No implicit Git operations or test-success claims.
+
+The generated `cmd/workbench` command provides `setup` (also `install`) and `serve`. It prepares both Go modules, creates a missing local environment file, initializes a missing application key through the framework, and starts the native application from the correct directory. Repeat setup preserves existing settings and keys. Interactive output may use modest color, with plain output for redirected streams, `NO_COLOR` and `TERM=dumb`. The workbench helper remains in initialized packages after the one-time configurator is removed.
 
 Generated packages retain native integration, publishing/override tests, CI, contribution/security/release guidance. Template authoring tools and research records stay in the skeleton repository.
 
@@ -42,9 +44,9 @@ Generated packages retain native integration, publishing/override tests, CI, con
 2. Provider tests exercise real container resolution in a fresh Goravel host subprocess. Goravel's NewApplication and container callbacks use globals, so do not pretend multiple in-process constructors isolate hosts.
 3. Installation tests on temporary modern/legacy host sources: repeat install, provider publication and fallback, preserved custom config/stubs, migration selection, uninstall and actionable failures.
 4. A generated package with a different module/name builds, vets and passes its own suite. Migration-enabled generation is also verified.
-5. gofmt, go vet, race tests, a minimum-version build, and execution on the authorized laptop. CI carries reproducible checks.
+5. gofmt, go vet, race tests, and a minimum-version build. CI carries reproducible checks across the supported platforms.
 
-## Workbench (explicit user addition)
+## Workbench
 
 Include `workbench/` as a real minimal Goravel consuming application, with a nested Go module and local replace directive pointing at the package root. It uses native bootstrap/configuration, Artisan and the official Gin HTTP driver. Include the official SQLite adapter for a local optional migration exercise. A runnable greeting endpoint and actual HTTP/SQLite tests demonstrate the application consuming package defaults and overrides. Generated packages retain the workbench and update both module paths. This is the foundation for a possible future separate `goravel-workbench` package; no such dependency is assumed to exist or installed under an invented name.
 

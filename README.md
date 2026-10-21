@@ -1,213 +1,300 @@
 # Goravel Package Skeleton
 
-A configurable **Goravel extension package** template, with a real Goravel development workbench. It uses the framework's service providers, container, Artisan, package setup, resource publication and migration APIs. Laravel and Spatie informed the authoring workflow; Goravel defines the integration contract.
+Create configurable **Goravel extension packages** with native service providers, container bindings, Artisan commands, package installation, resource publishing and a runnable development application.
 
-## Start here: create `goravel-defender`
+Start with this template, answer a few terminal questions, and the configurator turns the **current directory into your package**. It updates the Go identity and removes the one-time setup files. The included workbench boots the real Goravel framework and uses your local package source, so you can develop and test before publishing a release.
 
-Use this repository to **generate a new package directory**. You choose the GitHub module path and Go package name once; the configurator updates the package, setup code, tests, documentation and workbench together. After generation, develop your feature in the new directory.
+## Requirements
 
-This walkthrough creates `github.com/elcomware/goravel-defender`, with the Go package name `defender`. Substitute your own names when creating another package.
+- Go **1.25 or later** and a working Go module download connection.
+- Git to clone this template and manage your generated package.
+- Any terminal for the initializer and workbench commands. Advanced shell examples below use Bash syntax: Bash on Linux/macOS, Git Bash on Windows, or Bash in WSL.
+- Make for the optional `make verify` shortcut. Equivalent Go commands are shown below.
+- For race-detector verification on Linux, cgo enabled and a C compiler such as GCC or Clang. See [Go's race-detector requirements](https://go.dev/doc/articles/race_detector#Requirements) for other platforms.
 
-### 1. Download the skeleton to your computer
+The verified framework baseline is **Goravel v1.18.0**. The workbench uses the official Gin and SQLite adapters. A global Goravel CLI installation, Node.js and an external database server are not required for the supplied example.
 
-You need **Go 1.25 or later**, Git, and the GitHub CLI (`gh`) for the clone/push examples. `make` is used for the combined verification command. The verified framework baseline is Goravel **v1.18.0**.
+## Quick start
 
-On Linux, `make verify` also needs cgo enabled and a C compiler such as GCC or Clang because it runs Go's race detector.
+This walkthrough creates a sample package named `goravel-example`, with the Go package identifier `example`. There is one project directory throughout the normal setup flow.
 
-This repository is currently private. Your GitHub CLI must use an account with access. If `elcomware` is already an authenticated account, select it with `gh auth switch --user elcomware`; otherwise sign in with `gh auth login`.
+The initializer asks for your package identity. **Use your own GitHub username or organization in place of the suggested `your-org`.** The new GitHub repository does not have to exist yet.
 
-In a terminal on your computer:
+### 1. Get your package directory
 
-```sh
-mkdir -p ~/Development/goland/goravel-packages
-cd ~/Development/goland/goravel-packages
-gh repo clone elcomware/goravel-package-skeleton
-cd goravel-package-skeleton
-```
-
-On Elcomware's Linux computer, this places the clone at `/home/elcomware/Development/goland/goravel-packages/goravel-package-skeleton`. If you already cloned it, open that directory instead of cloning again.
-
-### 2. Generate your package with its own names
-
-Run the following **from the `goravel-package-skeleton` directory**. First preview the operation:
+**Recommended on GitHub:** click [Use this template](https://github.com/elcomware/goravel-package-skeleton/generate), create your repository as `goravel-example`, and clone **your new repository**. Replace `your-org` with the owner you selected:
 
 ```sh
-go run ./cmd/configure \
-  --module github.com/elcomware/goravel-defender \
-  --package defender \
-  --output ../goravel-defender \
-  --description "Security tools for Goravel applications" \
-  --author "Elcomware" \
-  --dry-run
+git clone https://github.com/your-org/goravel-example.git
+cd goravel-example
 ```
 
-The command prints a JSON summary and file list. `--dry-run` creates no files. To actually create the package, run the same command **without `--dry-run`**:
+GitHub creates a new repository with its own history. You still run the initializer below to rename Go modules, imports, commands and configuration. [GitHub's template documentation](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template) explains the repository creation step.
+
+**To work locally before creating a repository**, clone the upstream skeleton directly into your chosen project folder instead:
 
 ```sh
-go run ./cmd/configure \
-  --module github.com/elcomware/goravel-defender \
-  --package defender \
-  --output ../goravel-defender \
-  --description "Security tools for Goravel applications" \
-  --author "Elcomware"
+git clone https://github.com/elcomware/goravel-package-skeleton.git goravel-example
+cd goravel-example
 ```
 
-| Argument | What you are choosing |
+This is the actual upstream URL; keep it as written. Change only the final folder name to choose another local name. This route retains the clone's Git history and remote until you change the remote in the publishing step below.
+
+The GitHub CLI is optional. A private repository requires an account with access. If you receive `Repository not found` or `Could not resolve to a Repository`, see [Clone and access errors](#clone-and-access-errors). If you already have a clone, use that directory; a second clone is unnecessary.
+
+### 2. Start the interactive initializer
+
+Run one command **from your package directory**, the folder containing `template.json`:
+
+```sh
+go run ./cmd/configure
+```
+
+The terminal asks one question at a time. Press **Enter** to accept a suggested value, or type a replacement. Later suggestions follow the repository name you choose.
+
+For the default example, the questions are:
+
+```text
+Repository name [goravel-example]:
+Go module path [github.com/your-org/goravel-example]:
+Go package identifier [example]:
+Description [A configurable native Goravel package.]:
+Author [Package contributors]:
+Enable example migrations by default? [y/N]:
+```
+
+| Question | Meaning |
 | --- | --- |
-| `--module github.com/elcomware/goravel-defender` | Your future repository's Go import path. The GitHub repository does not have to exist yet. |
-| `--package defender` | The Go identifier used by the root package, such as `defender.Resolve(app)`. Use `defender`, because Go package identifiers cannot contain hyphens. |
-| `--output ../goravel-defender` | A new sibling directory for the generated package. |
-| `--description`, `--author` | Metadata for the generated README. |
-| `--with-migrations` | Optional: enable bundled example migration registration on package installation. It never runs a database migration. |
+| Repository name | The name used to suggest your module and Go identifier, such as `goravel-example`. It does not rename the directory you are already in. |
+| Go module path | Your namespace and package together, such as `github.com/your-org/goravel-example`. Replace `your-org` with your own account or organization. |
+| Go package identifier | The lowercase Go name used in code, such as `example.ServiceProvider`. It cannot contain hyphens. |
+| Description and author | Metadata for the generated README. All suggestions are editable. |
+| Example migrations | Whether installation registers the bundled example migration by default. Choosing yes does not execute database changes. The disabled example remains available for explicit publication. |
 
-The output directory must **not already exist**, and its parent must exist. Do not create `goravel-defender` with `mkdir` first. The configurator leaves the skeleton clone unchanged, does not copy its Git history, and does not create a GitHub repository.
-
-GitHub's **Use this template** button copies repository files. The configurator is the step that changes Go identities; changing a repository name alone does not update the module, imports or setup code.
-
-### 3. Open the generated package
+The initializer validates your choices and shows the destination, package identity and cleanup plan. Choose **configure**, **edit**, or **cancel**. Pressing Enter at the final confirmation cancels. Nothing changes before you confirm. You can preview the whole flow without writing files:
 
 ```sh
-cd ../goravel-defender
+go run ./cmd/configure --interactive --dry-run
 ```
 
-Open this `goravel-defender` directory in GoLand. You now have two separate directories:
+On confirmation, the initializer rewrites this directory and replaces the template README with your package's README. It removes the one-time configurator, generation tests, template manifest and template research/planning documents. Your package keeps its native Goravel providers, configuration and publishing support, runtime tests, CI and development workbench. Git metadata and local workbench environment/database files are preserved.
 
-| Directory | Purpose |
+The wizard uses color in supported terminals. Set `NO_COLOR=1` for plain output; redirected output is plain automatically. Dependency installation is handled by the workbench command in the next step.
+
+### 3. Start the included Goravel application
+
+Stay in the **same package directory** and run:
+
+```sh
+go run ./cmd/workbench serve
+```
+
+This command prepares the package and workbench dependencies, creates `workbench/.env` when needed, generates a missing application key, and starts the native Goravel HTTP server from the correct directory. Existing environment settings and nonempty application keys are retained on later runs. You do not need to run `go mod download`, copy environment files, or invoke `key:generate` yourself.
+
+Open [http://127.0.0.1:3000/example?name=Ada](http://127.0.0.1:3000/example?name=Ada). The response is `{"message":"Hello, Ada!"}`. The route follows your chosen Go package identifier; for `parcel`, it is `/parcel?name=Ada`.
+
+Stop the server with Ctrl-C. Edit the package source, then run the same command again to rebuild and start it. The workbench uses a local `replace` directive pointing to `..`; no published package release or separate workbench installation is needed.
+
+This is a native Goravel application: `workbench/bootstrap/providers.go` already registers your package, `workbench/app/http/controllers/` contains a sample controller that resolves its service from the framework container, and `workbench/routes/web.go` exposes that controller. Configuration, native Artisan and SQLite migrations are wired into the same application and exercised by its tests.
+
+To prepare the workbench without starting the server:
+
+```sh
+go run ./cmd/workbench setup
+```
+
+`install` is an alias for `setup`. The one-time configurator removes itself, while `cmd/workbench` remains available for development.
+
+### 4. Develop your package
+
+Open this directory in your editor. The greeting service and records migration are examples to replace with your package's functionality. Implement behavior in `contracts/`, `service.go`, `options.go`, `service_provider.go`, `commands/` and other appropriate Goravel directories. Exercise it through `workbench/`. See [Extending a generated package](docs/EXTENDING.md).
+
+The configurator updates module paths, imports, package declarations, setup references, tests, documentation and the workbench together:
+
+| Item | Result for this example |
 | --- | --- |
-| `goravel-package-skeleton/` | Keep this as the generator for future packages. |
-| `goravel-defender/` | Develop, test and commit your Defender package here. |
+| Root Go module | `github.com/your-org/goravel-example` |
+| Root Go package | `package example` |
+| Package provider | `example.ServiceProvider` |
+| Configuration namespace | `example.*` |
+| Example environment keys | `EXAMPLE_ENABLED`, `EXAMPLE_GREETING` |
+| Artisan commands | `example:greet`, `example:publish` |
+| Publication tags | `example-config`, `example-provider`, `example-stubs`, `example-migrations` |
+| Published config destination | `config/example.go` |
+| Published provider destination | `app/providers/example_service_provider.go`, containing `ExampleServiceProvider` |
+| Published stub directory | `stubs/example` |
+| Example migration | `CreateExampleRecords` in `create_example_records.go` |
+| Workbench module | `github.com/your-org/goravel-example/workbench` |
 
-These names are already changed in the generated package:
+Published destinations are files that the package can later copy into a consuming application. They are not all created in the generated package's root. General names such as `service_provider.go` and `ServiceProvider` remain conventional; the new Go package supplies their identity.
 
-| Item | Generated Defender identity |
-| --- | --- |
-| Root `go.mod` and internal imports | `github.com/elcomware/goravel-defender` |
-| Root Go package | `package defender` |
-| Package setup | Imports and registers the Defender package |
-| Published configuration and keys | `config/defender.go`, `defender.*` |
-| Example environment keys | `DEFENDER_ENABLED`, `DEFENDER_GREETING` |
-| Artisan commands | `defender:greet`, `defender:publish` |
-| Publication tags | `defender-config`, `defender-provider`, `defender-stubs`, `defender-migrations` |
-| Published application provider | `DefenderServiceProvider` in `app/providers/defender_service_provider.go` |
-| Example migration | `CreateDefenderRecords` in `create_defender_records.go` |
-| Workbench module | `github.com/elcomware/goravel-defender/workbench`, with a local replacement pointing to `..` |
+### 5. Verify the generated package
 
-You do not need to search and replace `skeleton` manually. The root provider keeps the conventional type name `ServiceProvider`; applications refer to it as `defender.ServiceProvider`. The application-owned provider produced by publishing is named `DefenderServiceProvider`.
-
-### 4. Test it in its included Goravel application
-
-From the **generated `goravel-defender` root**, verify the package and its workbench:
+From the **generated package root**, run:
 
 ```sh
 make verify
 ```
 
-Then run its development application:
+If Make is unavailable, run the checks directly from that same root:
 
 ```sh
-cd workbench
-cp .env.example .env
-go mod download
-go run . artisan key:generate
-go run . artisan defender:greet Ada
-go run .
+gofmt -l .
+go vet ./...
+go test -race -count=1 ./...
+go test -tags=integration -count=1 ./tests/integration
+(cd workbench && go vet ./... && go test -race -count=1 ./...)
 ```
 
-The example command prints `Hello, Ada!`. While the server is running, open `http://127.0.0.1:3000/defender?name=Ada` or run this in a second terminal:
+`gofmt -l .` should print no filenames. These checks cover package behavior, native host installation/publication and the real Goravel workbench. A nested Go module is tested separately, which is why the workbench has its own command. See [Testing](docs/TESTING.md) for details.
+
+### 6. Publish the new package to your repository
+
+If you started with **Use this template**, your repository and `origin` remote already exist. From the package root:
 
 ```sh
-curl 'http://127.0.0.1:3000/defender?name=Ada'
-# {"message":"Hello, Ada!"}
-```
-
-The workbench boots the real Goravel framework with the official Gin and SQLite adapters. Its local `replace github.com/elcomware/goravel-defender => ..` means it uses your package source immediately on the next build. No GitHub push, release, separate Goravel project or separate workbench installation is required to begin development. Stop the server with Ctrl-C.
-
-The greeting is sample behavior. Generation sets up the package identity and integration; you still implement Defender's security features. Start with `contracts/service.go`, `service.go`, `options.go`, `service_provider.go` and `commands/`, then exercise those changes through `workbench/`. See [Extending a generated package](docs/EXTENDING.md).
-
-### 5. Put your new package in its own GitHub repository
-
-When you are ready to save the generated package to GitHub, run these commands **from `goravel-defender`**, not from the skeleton or workbench:
-
-```sh
-cd ~/Development/goland/goravel-packages/goravel-defender
-git init -b main
 git add .
-git commit -m "Create Goravel Defender package"
-gh repo create elcomware/goravel-defender --private --source=. --remote=origin --push
+git commit -m "Configure Goravel package"
+git push
 ```
 
-This creates a separate private repository and pushes your first commit. If you already created an empty repository at that address, use `git remote add origin https://github.com/elcomware/goravel-defender.git` and `git push -u origin main` instead of `gh repo create`. The included GitHub Actions workflow verifies the new package after pushing.
-
-### 6. Install Defender into another Goravel application
-
-Once the new repository is available, run this **from the consuming Goravel application's root**:
+If you cloned the **upstream skeleton directly**, create an empty repository for your chosen module, select its visibility, and change the clone's remote before pushing. Replace `your-org/goravel-example` below with that repository:
 
 ```sh
-go run . artisan package:install github.com/elcomware/goravel-defender@main
-go run . artisan defender:greet Ada
+git remote set-url origin https://github.com/your-org/goravel-example.git
+git add .
+git commit -m "Configure Goravel package"
+git branch -M main
+git push -u origin main
 ```
 
-Use a tagged version in place of `@main` when you release the package. For a private repository, the Go toolchain also needs your normal Git credentials and an appropriate `GOPRIVATE` setting. Local workbench development above does not require fetching Defender from GitHub.
+Your Git credentials must have permission to push. The initializer does not create a GitHub repository, change remotes or commit files. A direct clone retains upstream history; use GitHub's template flow when you want a new repository history. The included GitHub Actions workflow runs after pushing.
 
-Goravel's native setup registers the package provider in the application's bootstrap. Published configuration and stubs are optional: package defaults work before publication. See [Publishing and installation](docs/PUBLISHING.md) for source synchronization and migration registration.
+### 7. Install the package into a Goravel application
 
-## Customize the application
-
-These commands continue the generated **Defender** example, from its workbench or another host application:
+Once the module is available from its repository, run this **from a consuming Goravel application's root**, using your actual module path:
 
 ```sh
-go run . artisan defender:publish --tag=config
-go run . artisan defender:publish --tag=stubs
-go run . artisan defender:publish --tag=provider
+go run . artisan package:install github.com/your-org/goravel-example@main
+go run . artisan example:greet Ada
 ```
 
-| Resource | Application ownership and precedence |
+`@main` selects the development branch created above. Use an actual release tag when distributing a versioned package. Private modules also need appropriate Git credentials and Go `GOPRIVATE` configuration; local workbench development does not require fetching the generated package from GitHub.
+
+Native setup registers the package provider in the application's source. See [Publishing and installation](docs/PUBLISHING.md) for supported bootstrap layouts, provider selection and migration registration.
+
+## Configure and publish application overrides
+
+From the generated package's workbench or another consuming application:
+
+```sh
+go run . artisan example:publish --tag=config
+go run . artisan example:publish --tag=provider
+go run . artisan example:publish --tag=stubs
+```
+
+| Resource | Application precedence |
 | --- | --- |
-| Configuration | Published `config/defender.go` loads through ordinary Goravel configuration. Each provided key overrides its package default. |
-| Stubs | Published `stubs/defender/greeting.stub` is read first. An absent file falls back to the embedded package file. |
-| Provider | Published `app/providers/defender_service_provider.go` replaces the bundled provider registration after synchronization and rebuild. |
-| Migrations | Published migration source replaces the bundled registration when enabled; publication does not execute database changes. |
-| Service | The application can replace the package's `contracts.Service` binding or provide a provider factory. |
+| Configuration | Published `config/example.go` overrides individual package defaults. Missing keys retain their defaults. |
+| Stubs | Published `stubs/example/greeting.stub` is read first. An absent file falls back to the embedded package file. |
+| Provider | The published application provider replaces the bundled provider registration after synchronization and rebuild. |
+| Migrations | Publication selects the application migration instead of the bundled copy. It does not execute migrations. |
+| Service | Applications can replace the service contract's container binding or provide a provider factory. |
 
-Existing application files are preserved by default. `--force` deliberately replaces the selected published files. `--tag=all` includes config, provider and stubs, plus migrations when the generated migration feature is enabled. `--tag=migrations` is an explicit opt-in.
+Existing files are preserved unless `--force` is explicitly requested. `--tag=all` includes config, provider and stubs, plus migrations when the generated migration feature is enabled. `--tag=migrations` explicitly opts into migration publication and registration.
 
-Goravel's own publishing command is also supported:
+Go configuration, providers and migrations require a rebuild or restart. Published greeting stubs are read on each call. Goravel's `vendor:publish` is also supported; when using it directly for providers or migrations, rerun package setup to synchronize source registrations. The package-specific publish command performs that synchronization. See [Configuration](docs/CONFIGURATION.md) and [Publishing](docs/PUBLISHING.md).
+
+## Clone and access errors
+
+GitHub may report `Repository not found` or `GraphQL: Could not resolve to a Repository` when the URL is wrong or the authenticated account cannot access a private repository. Check the URL and confirm that the repository opens in a browser using an account with access. A browser session and the GitHub CLI can use different accounts.
+
+If you use the optional GitHub CLI, inspect its active authentication:
 
 ```sh
-go run . artisan vendor:publish --package=github.com/elcomware/goravel-defender --tag=defender-config
+gh auth status --hostname github.com
 ```
 
-After publishing Go providers or migrations directly through `vendor:publish`, rerun native `package:install` for that package to synchronize registrations, then rebuild. The package-specific publish command performs both steps in one operation.
+For an account that is not signed in, use `gh auth login --hostname github.com`. With multiple stored accounts, select one that has repository access using `gh auth switch --hostname github.com --user YOUR_GITHUB_USERNAME`, replacing the placeholder with an account listed by `gh auth status`. Then verify access before cloning:
 
-## Try the skeleton itself
+```sh
+gh repo view https://github.com/elcomware/goravel-package-skeleton
+gh repo clone https://github.com/elcomware/goravel-package-skeleton.git
+```
 
-To inspect this template before generating anything, its own `workbench/` is runnable too. Follow [workbench/README.md](workbench/README.md) from this repository. The template's example uses the `skeleton:*` command prefix and `/skeleton` route; a generated package uses its chosen package name, such as `defender:*` and `/defender`.
+To let ordinary HTTPS Git commands use the selected GitHub CLI credentials, run `gh auth setup-git --hostname github.com`. If a `GH_TOKEN` or `GITHUB_TOKEN` environment variable is set, it can take precedence over stored CLI credentials. Access to a private repository must be granted by its owner; changing clone syntax does not grant access.
+
+See GitHub's [cloning troubleshooting guide](https://docs.github.com/en/repositories/creating-and-managing-repositories/troubleshooting-cloning-errors) and [account-switching documentation](https://cli.github.com/manual/gh_auth_switch).
+
+## Other common questions
+
+**Do I need to keep a separate skeleton directory?** No. The default initializer converts the current directory into your package and removes its own setup files. Use a fresh template for each new package. An optional copy mode is available below when you intentionally want to keep a reusable local skeleton.
+
+**Does choosing a repository name rename my local folder?** No. Choose the folder name when cloning, or rename it yourself after initialization. The initializer changes the module and package identity inside the current directory.
+
+**Why does `go run ./cmd/configure` no longer exist?** Initialization is a one-time operation. The command is removed after successful in-place configuration. Continue developing your package and use `go run ./cmd/workbench serve` to run it. Before initialization, run the configurator from the directory containing `template.json`.
+
+**Why do raw Artisan commands fail from the package root?** The root is a Go library. Artisan runs inside a Goravel application. Use the workbench command for setup and serving; when deliberately exploring Artisan, run it from `workbench/` as shown in the workbench guide.
+
+**Can I run this template before generating a package?** Yes. Follow [workbench/README.md](workbench/README.md) in this repository. The original template uses `skeleton:*` commands and the `/skeleton` route. Generated packages use the chosen identifier, such as `example:*` and `/example`.
+
+## Scripted initialization and optional copy mode
+
+Scripts and CI can supply flags and receive JSON instead of prompts. In-place initialization requires an explicit `--in-place` flag outside the interactive wizard:
+
+```sh
+go run ./cmd/configure --in-place \
+  --module github.com/your-org/goravel-example \
+  --package example \
+  --description "A reusable Goravel package" \
+  --author "Your Name"
+```
+
+To deliberately keep a reusable skeleton and generate into a separate directory, use `--output` instead of `--in-place`:
+
+```sh
+go run ./cmd/configure \
+  --module github.com/your-org/goravel-example \
+  --package example \
+  --output ../goravel-example \
+  --description "A reusable Goravel package" \
+  --author "Your Name"
+```
+
+The copy destination must be new, outside the source directory, and have an existing parent. Even an empty existing destination is refused. Copy mode leaves the skeleton unchanged and does not copy its Git history.
+
+Add `--dry-run` to either mode to validate and list the plan without writing. Add `--with-migrations` to enable bundled example migration registration. Use `--interactive` with flags to offer their values as editable suggestions; `--interactive --output ../goravel-example` also asks about the copy destination. `--in-place` and `--output` cannot be combined. Run `go run ./cmd/configure --help` for all options.
 
 ## Repository map
 
 | Path | Responsibility |
 | --- | --- |
 | `service_provider.go` | Native container binding, publication groups and Artisan commands |
-| `options.go`, `service.go`, `contracts/` | Typed, replaceable example package behavior |
-| `setup/` | Native `package:install` / `package:uninstall` entry point |
+| `options.go`, `service.go`, `contracts/` | Configurable and replaceable example behavior |
+| `setup/` | Native `package:install` and `package:uninstall` entry point |
 | `commands/` | Package Artisan commands |
 | `resources/publish/` | Application config/provider source templates |
 | `internal/resources/` | Embedded stubs and application-first resource resolution |
-| `internal/installation/` | Native AST wiring and published-source selection |
+| `internal/installation/` | Native source registration and published-source selection |
 | `database/migrations/` | Optional native migration example |
 | `workbench/` | A real consuming Goravel application with HTTP and SQLite |
+| `cmd/workbench/` | One-command dependency/environment setup and native development server |
 | `cmd/configure/`, `internal/scaffold/` | Template authoring command and manifest-driven generation |
 | `tests/integration/` | Actual host install/publish/override/uninstall acceptance |
 
-## Developer guides
+## Guides
 
 - [Configuration and overrides](docs/CONFIGURATION.md)
 - [Publishing and installation](docs/PUBLISHING.md)
 - [Extending a generated package](docs/EXTENDING.md)
-- [Testing and evidence](docs/TESTING.md)
+- [Testing and compatibility](docs/TESTING.md)
 - [Initial verification record](docs/VERIFICATION.md)
 - [Optional Goravel Inertia](docs/INERTIA.md)
-- [Releases](docs/RELEASING.md)
-- [Research and verified upstream sources](docs/research/GORAVEL_PACKAGE_FOUNDATION.md)
+- [Releasing a package](docs/RELEASING.md)
+- [Research and upstream references](docs/research/GORAVEL_PACKAGE_FOUNDATION.md)
 
-The workbench is included directly in this first template. A standalone `goravel-workbench` package is a possible later extraction; it is not an assumed third-party dependency.
+The workbench is included in the template. A standalone `goravel-workbench` package is a possible future extraction.
+
+## License
+
+[MIT](LICENSE).

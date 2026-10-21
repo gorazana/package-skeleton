@@ -7,7 +7,7 @@
   },
   "defaults": {
     "description": "A configurable native Goravel package.",
-    "author": "Elcomware"
+    "author": "Package contributors"
   },
   "entries": [
     {
@@ -62,6 +62,9 @@
       "source": "commands"
     },
     {
+      "source": "cmd/workbench"
+    },
+    {
       "source": "database"
     },
     {
@@ -110,5 +113,18 @@
       "source": "README.package.md",
       "target": "README.md"
     }
+  ],
+  "cleanup": [
+    "README.md",
+    "README.package.md",
+    "template.json",
+    "cmd/configure",
+    "internal/scaffold",
+    "tests/generation",
+    "docs/research",
+    "docs/superpowers",
+    "docs/RESEARCH.md",
+    "docs/IMPLEMENTATION_STATUS.md",
+    "docs/VERIFICATION.md"
   ]
 }

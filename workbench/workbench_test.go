@@ -3,6 +3,7 @@ package main_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/goravel/framework/support/color"
+
+	skeleton "github.com/elcomware/goravel-package-skeleton"
 	packagemigrations "github.com/elcomware/goravel-package-skeleton/database/migrations"
 	"github.com/elcomware/goravel-package-skeleton/workbench/bootstrap"
 )
@@ -20,7 +24,7 @@ import (
 // process per scenario exercises its real lifecycle without leaking a previous
 // application's container, configuration, migrations or routes into the next.
 func TestWorkbench(t *testing.T) {
-	for _, scenario := range []string{"http_defaults", "http_override", "migrations_disabled", "migrations_enabled"} {
+	for _, scenario := range []string{"http_defaults", "http_override", "container_artisan", "migrations_disabled", "migrations_enabled"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 			defer cancel()
@@ -41,6 +45,9 @@ func TestWorkbench(t *testing.T) {
 			}
 			if scenario == "http_override" {
 				overrides["SKELETON_GREETING"] = "Bonjour"
+			}
+			if scenario == "container_artisan" {
+				overrides["SKELETON_GREETING"] = "Workbench"
 			}
 			if scenario == "migrations_enabled" {
 				overrides["WORKBENCH_MIGRATIONS"] = "true"
@@ -68,6 +75,33 @@ func TestWorkbenchProcess(t *testing.T) {
 	})
 
 	switch scenario {
+	case "container_artisan":
+		service, err := skeleton.Resolve(app)
+		if err != nil {
+			t.Fatalf("resolve the package registered by bootstrap.Providers: %v", err)
+		}
+		registered, err := app.Make(skeleton.Binding)
+		if err != nil || registered != service {
+			t.Fatalf("Resolve did not use the application's registered singleton: instance=%T, error=%v", registered, err)
+		}
+		if again, err := skeleton.Resolve(app); err != nil || again != service {
+			t.Fatalf("provider binding is not a singleton: %v", err)
+		}
+		message, err := service.Greet("Ada")
+		if err != nil || message != "Workbench, Ada!" {
+			t.Fatalf("provider did not use the host configuration: message=%q, error=%v", message, err)
+		}
+		artisan := app.MakeArtisan()
+		if artisan == nil {
+			t.Fatal("native Artisan binding is unavailable")
+		}
+		var commandErr error
+		output := color.CaptureOutput(func(_ io.Writer) {
+			commandErr = artisan.Call("--no-ansi skeleton:greet Ada")
+		})
+		if commandErr != nil || strings.TrimSpace(output) != message {
+			t.Fatalf("native package command did not use the registered service: output=%q, error=%v", output, commandErr)
+		}
 	case "http_defaults", "http_override":
 		greeting := "Hello"
 		if scenario == "http_override" {
