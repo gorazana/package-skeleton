@@ -8,10 +8,19 @@ import (
 // SkeletonServiceProvider is owned by this application. Its promoted Boot and
 // Relationship methods preserve native package behavior. Override those methods
 // here when needed, calling the embedded provider to keep its default behavior.
+// The publication command selects this provider in the application's source;
+// rebuild the application to load it. Register only the selected provider so the
+// package's boot hooks run once.
 type SkeletonServiceProvider struct {
+	// ServiceProvider supplies the default binding and boot integrations. Its
+	// Factory may be set before registration to select a service constructor.
 	skeleton.ServiceProvider
 }
 
+// Register installs the package default before application-specific replacements.
+// A replacement must implement the package's contracts.Service. If replacing an
+// already resolved singleton, call app.Fresh(skeleton.Binding) so later lookups
+// use the replacement. Shared implementations must support concurrent callers.
 func (p *SkeletonServiceProvider) Register(app foundation.Application) {
 	p.ServiceProvider.Register(app)
 	// Register application overrides after the default binding, for example:

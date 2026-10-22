@@ -15,8 +15,15 @@ import (
 	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
 )
 
-// Register is called by the package provider after the application's providers
-// have registered. Disabled routes need no router or HTTP driver.
+// Register adds GET /<RoutePrefix>/greet under the name "skeleton.greet". The
+// package enablement middleware runs before the supplied RouteMiddleware;
+// authentication and authorization remain the host application's responsibility.
+// The provider calls Register during Boot after dependencies are available.
+//
+// Disabled routes return nil without validating options or requiring a router.
+// Enabled routes return an error for invalid options or an unavailable router
+// or native HTTP driver. Call Register once per router during startup: it does
+// not detect or remove registrations from earlier calls.
 func Register(router contractsroute.Router, options packageconfig.Options) error {
 	if !options.RoutesEnabled {
 		return nil

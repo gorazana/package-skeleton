@@ -7,28 +7,43 @@ import (
 
 // Published application configuration. Set values directly or read environment
 // variables. Missing keys retain package defaults; explicit false is preserved.
+// Rebuild the application after editing this Go file. Provider boot captures
+// command and route settings; the service captures its options on first use.
 func init() {
 	c := facades.Config()
 	c.Add("skeleton", map[string]any{
-		"enabled":         c.Env("SKELETON_ENABLED", true),
-		"greeting":        c.Env("SKELETON_GREETING", "Hello"),
-		"default_name":    c.Env("SKELETON_DEFAULT_NAME", "Goravel"),
+		// Disabling behavior does not remove registered commands or routes.
+		"enabled":      c.Env("SKELETON_ENABLED", true),
+		"greeting":     c.Env("SKELETON_GREETING", "Hello"),
+		"default_name": c.Env("SKELETON_DEFAULT_NAME", "Goravel"),
+		// The service applies this rune limit after trimming or substituting the
+		// default name. Valid limits are 1 through 100000.
 		"max_name_length": c.Env("SKELETON_MAX_NAME_LENGTH", 256),
 		"commands": map[string]any{
 			"enabled": c.Env("SKELETON_COMMANDS_ENABLED", true),
-			"prefix":  c.Env("SKELETON_COMMAND_PREFIX", "skeleton"),
+			// Prefixes begin with a lowercase letter and contain lowercase
+			// letters, digits, underscores or hyphens.
+			"prefix": c.Env("SKELETON_COMMAND_PREFIX", "skeleton"),
 		},
 		"routes": map[string]any{
+			// Enabling the endpoint requires the application's HTTP driver.
 			"enabled": c.Env("SKELETON_ROUTES_ENABLED", false),
-			"prefix":  c.Env("SKELETON_ROUTE_PREFIX", "skeleton"),
+			// Use literal path segments without leading or trailing slashes.
+			"prefix": c.Env("SKELETON_ROUTE_PREFIX", "skeleton"),
 			// Add application middleware instances here. Middleware is Go code,
-			// not an environment variable containing class or alias names.
+			// not an environment variable containing class or alias names. These
+			// run after the package enablement gate; supply access policy here.
 			"middleware": []http.Middleware{},
 		},
 		"paths": map[string]any{
+			// Relative paths use the application base directory. Empty disables
+			// application overrides for the service and uses bundled stubs only.
 			"stubs": c.Env("SKELETON_STUB_PATH", "stubs/skeleton"),
 		},
 		"resources": map[string]any{
+			// Names are relative to the stub directory. Missing files fall back
+			// to the bundled resource; other read or template errors are returned.
+			// Stub contents are read on each call and require no rebuild.
 			"greeting_stub": c.Env("SKELETON_GREETING_STUB", "greeting.stub"),
 		},
 	})

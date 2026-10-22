@@ -1,3 +1,6 @@
+// Package providers implements the package's native Goravel lifecycle hooks.
+// Consumers register the root package's ServiceProvider to retain the package
+// identity used by Goravel installation and provider replacement.
 package providers
 
 import (
@@ -25,17 +28,29 @@ import (
 // Consumers register the root ServiceProvider, whose runtime identity includes
 // the exact Go package identifier instead of the shared core/providers name.
 type SkeletonServiceProvider struct {
+	// Factory replaces the default service constructor when the singleton is
+	// first resolved. It receives the host application and validated options
+	// with a relative StubPath resolved against the application base directory.
+	// Nil selects the bundled constructor. A factory must return a non-nil
+	// contracts.Service or an error; its error propagates through resolution.
+	// Configure this hook before Register and do not mutate it concurrently.
 	Factory func(foundation.Application, packageconfig.Options) (contracts.Service, error)
 }
 
 var _ foundation.ServiceProvider = (*SkeletonServiceProvider)(nil)
 
+// Relationship declares the service binding and ordering after native Config
+// and Route providers when those dependencies exist. It does not install them.
 func (*SkeletonServiceProvider) Relationship() binding.Relationship {
 	// Goravel ignores absent dependency bindings when ordering providers. If a
 	// router is installed, this also lets its HTTP driver finish Boot first.
 	return binding.Relationship{Bindings: []string{packagecontainer.Binding}, Dependencies: []string{binding.Config, binding.Route}}
 }
 
+// Register installs a lazy singleton factory in app under the package binding.
+// Configuration is loaded and validated on resolution, not during this method.
+// The host owns singleton lifetime and may register a replacement afterward;
+// use app.Fresh when replacing an instance that has already been resolved.
 func (p *SkeletonServiceProvider) Register(app foundation.Application) {
 	app.Singleton(packagecontainer.Binding, func(app foundation.Application) (any, error) {
 		opts, err := packageconfig.LoadOptions(app.MakeConfig())
@@ -52,6 +67,11 @@ func (p *SkeletonServiceProvider) Register(app foundation.Application) {
 	})
 }
 
+// Boot registers config, provider, stub and migration publication groups, plus
+// the commands and HTTP routes enabled by current options. Invalid configuration,
+// publication-path setup or enabled route setup panics to stop application boot.
+// It neither executes migrations nor opens a package-owned database. Call it
+// through the root provider during normal host startup, not per request.
 func (*SkeletonServiceProvider) Boot(app foundation.Application) {
 	opts, err := packageconfig.LoadOptions(app.MakeConfig())
 	if err != nil {
