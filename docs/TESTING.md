@@ -30,6 +30,13 @@ Provider boundary tests use a narrow adapter to verify the package's registratio
 
 Installation tests run Goravel's actual source modification helpers against temporary canonical modern/legacy host fixtures. `tests/e2e` native host acceptance builds a separate consuming Go module and invokes the actual setup entry point, compiled host, Artisan publishing and custom provider replacement. It also boots a compiled application outside its source tree, proving that ordinary runtime use does not depend on a go.mod file.
 
+`tests/unit` also retains a distribution dependency guard in generated packages.
+It checks root Go tool directives, direct requirements, the full selected module
+graph, and package/setup import closures so workbench modules and Air's development
+tools cannot silently become package dependencies. This check allows the
+framework's own installation/publication dependencies and inherited tools; see
+[the distribution boundary](RELEASING.md#what-a-consuming-application-receives).
+
 `tests/feature` facade tests use the native Goravel container, including application binding replacement, factory overrides, and resolution failures. The workbench tests exercise real HTTP through an application service and `app/facades` wrapper, optional package routes with requests/middleware, and an ORM action/query/model create/read cycle in SQLite. A copied workbench also publishes a migration through native Artisan, adds an application-only column, and proves that the published source runs exactly once and can roll back. Goravel's `foundation.NewApplication()` returns the framework's process-global app, and even container factories use that global. Full host cases therefore run in fresh processes rather than treating repeated constructors as isolation.
 
 ### Template authoring checks
@@ -39,6 +46,17 @@ configurator and its generation tests from the resulting package, which retains
 its runtime, installation, integration and workbench tests.
 
 Generator tests validate metadata, manifest boundaries, safe destination creation, generated module identity, and import-alias collisions. Three generated packages, including identifiers that differ only by underscores, must coexist with the application's own provider in Goravel's native provider repository. The same check compiles their published providers together in the host's namespace. The generated package and its workbench must also compile and pass their tests; a green template does not prove renamed imports work.
+
+`TestGeneratedModuleDistributionAndNativeInstall` creates an official Go module
+ZIP from a renamed package, exposes it through a temporary file-based module
+proxy, and runs Goravel's actual `package:install` command from an independent
+host with a fresh module cache and no `replace`. It checks the downloaded ZIP,
+provider registration, selected dependency graph, import closure and binary
+build information, then runs the installed command outside the source tree. Its
+before/after module graph report distinguishes package additions from dependencies
+already inherited from Goravel. This test belongs to the upstream generator;
+`TestDistributionExcludesDevelopmentModules` survives initialization for ongoing
+package maintenance.
 
 The authoring CLI tests exercise owner/repository prompts, derived identifiers, partial flags, short confirmation choices, editable answers, cancellation,
 end-of-input handling and scripted JSON output. In-place initialization also needs
@@ -63,7 +81,7 @@ module. Keep that module's go.mod and go.sum tidy when updating development tool
 
 Tests may download pinned Go modules on a cold cache. Go is required for source publication and compilation checks. Race testing needs a supported compiler/platform. SQLite workbench results do not establish PostgreSQL, MySQL or another production driver's behavior. Inertia/browser/SSR integration is an optional separate surface, not covered by the core greeting workbench.
 
-CI defines supported compatibility lanes. A configured lane is not evidence it passed; inspect its actual run. Release claims should link the completed run and identify the exact commit.
+The optional hosted workflow defines compatibility lanes. Private repositories opt in with `ENABLE_HOSTED_CI=true`. A configured or skipped lane is not evidence it passed; inspect its actual run. Release claims should identify the exact commit and link successful hosted results or retained local verification logs, stating which toolchains and platforms actually ran. See [Releasing](RELEASING.md#verify-without-hosted-actions).
 
 ## Frontend and browser tests
 

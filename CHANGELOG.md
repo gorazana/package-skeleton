@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.1.1 — 2026-10-22
+
+- Verify generated module archives through an isolated proxy and Goravel's native package installer, including provider registration, runtime imports and execution outside the source tree.
+- Retain a dependency boundary check in generated packages so workbench and Air tools remain outside the consuming application.
+- Explain source archives, framework dependency downloads and compiled application dependencies separately.
+- Keep local verification independent of GitHub Actions; private hosted CI now requires `ENABLE_HOSTED_CI=true`.
+
 ## 0.1.0 — 2026-10-22
 
 - Native Goravel 1.18 extension skeleton with configurable provider/service integration.

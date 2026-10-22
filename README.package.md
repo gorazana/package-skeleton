@@ -28,6 +28,12 @@ go run . artisan package:install {{MODULE}}@main
 
 Use a release tag in place of `main` when distributing a versioned package. Native setup registers `skeleton.ServiceProvider`; see [installation details](docs/PUBLISHING.md) for supported application layouts.
 
+The workbench and Air tooling are separate nested modules and are excluded from
+this package's Go module archive. Installation adds the package and its dependency
+graph to the application; it does not copy or run the workbench. Package docs and
+tests remain in the downloaded source archive. [Distribution details](docs/RELEASING.md#what-a-consuming-application-receives)
+explain source files, framework dependencies, and the compiled application.
+
 ## Use the facade
 
 After application boot:
@@ -86,7 +92,7 @@ make verify
 make -C workbench verify
 ```
 
-[Testing](docs/TESTING.md) includes direct Go commands. Keep application examples and their tooling in `workbench/`; GitHub Actions delegates its workbench checks there.
+[Testing](docs/TESTING.md) includes direct Go commands. These checks run locally without GitHub Actions. Keep application examples and their tooling in `workbench/`; the optional hosted workflow delegates workbench checks there. Private repositories opt in with `ENABLE_HOSTED_CI=true`.
 
 ## Guides
 

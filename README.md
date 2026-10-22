@@ -134,7 +134,9 @@ make verify
 make -C workbench verify
 ```
 
-Make and Bash are needed for these shortcuts; [Testing](docs/TESTING.md) includes direct Go commands. Race tests also need a supported C toolchain. CI runs both modules on Linux, macOS, and Windows.
+Make and Bash are needed for these shortcuts; [Testing](docs/TESTING.md) includes direct Go commands. Race tests also need a supported C toolchain. These checks run locally without GitHub Actions. The optional hosted workflow covers Linux, macOS, and Windows; private repositories opt in with `ENABLE_HOSTED_CI=true`.
+
+Installing a generated package into an application excludes its workbench and Air tool module. The normal Go source download still includes package tests, documentation, and native installation/publication assets. [Distribution checks](docs/RELEASING.md#what-a-consuming-application-receives) verify the actual module ZIP and a fresh Goravel installation.
 
 If you cloned the upstream skeleton directly, create your own GitHub repository and point `origin` to it before pushing:
 
