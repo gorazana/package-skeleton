@@ -1,3 +1,6 @@
+// Package config defines the package's typed options, defaults and validation.
+// Loading options reads the host's native configuration without registering or
+// replacing its values. The publishable Go stub is an application-owned example.
 package config
 
 import (
@@ -16,20 +19,54 @@ import (
 // Options is the resolved configuration snapshot for one service instance.
 // A published config file overrides each key independently; an absent key keeps
 // its package default. Explicit false and empty strings are not treated as absent.
+// Start from DefaultOptions: the zero value fails Validate. Treat options and
+// middleware configuration as immutable after service or route registration.
 type Options struct {
-	Enabled         bool
-	Greeting        string
-	DefaultName     string
-	MaxNameLength   int
+	// Enabled allows the default service to render greetings and the package
+	// middleware to admit requests. The default is true; it does not control
+	// whether commands or routes are registered.
+	Enabled bool
+	// Greeting is the template's Greeting value. The default is "Hello";
+	// an explicitly empty string is permitted.
+	Greeting string
+	// DefaultName is used when Greet receives an empty or whitespace-only name.
+	// The default is "Goravel". It is checked against MaxNameLength at call time.
+	DefaultName string
+	// MaxNameLength limits the rendered name's UTF-8 rune count, including a
+	// substituted DefaultName. Valid values are 1 through 100000; the default is 256.
+	MaxNameLength int
+	// CommandsEnabled registers the greet and publish commands during provider
+	// boot. The default is true, independently of Enabled.
 	CommandsEnabled bool
-	CommandPrefix   string
-	StubPath        string
-	GreetingStub    string
-	RoutesEnabled   bool
-	RoutePrefix     string
+	// CommandPrefix precedes ":greet" and ":publish". The default is "skeleton";
+	// it must start with a lowercase letter and use only lowercase letters,
+	// digits, underscores and hyphens.
+	CommandPrefix string
+	// StubPath is the application override directory, defaulting to
+	// "stubs/skeleton". Empty selects bundled resources only. The provider
+	// resolves relative paths against the host base directory; a standalone
+	// service uses the process working directory.
+	StubPath string
+	// GreetingStub selects a relative, slash-separated resource name, defaulting
+	// to "greeting.stub". A missing application file falls back to the bundled
+	// resource with the same name; other read and template errors are returned.
+	GreetingStub string
+	// RoutesEnabled registers GET /<RoutePrefix>/greet during provider boot.
+	// The default is false. Enabling it requires a native router and HTTP driver.
+	RoutesEnabled bool
+	// RoutePrefix is the literal path before /greet, defaulting to "skeleton".
+	// Leading or trailing slashes, empty segments, traversal and route parameters
+	// are invalid. Empty is accepted only while RoutesEnabled is false.
+	RoutePrefix string
+	// RouteMiddleware contains host-owned middleware instances, in execution
+	// order after the package's enablement middleware. The default is nil.
+	// LoadOptions retains the supplied slice; nil entries are invalid.
 	RouteMiddleware []http.Middleware
 }
 
+// DefaultOptions returns valid options without consulting the host application.
+// Greetings and commands are enabled; routes are disabled. String defaults,
+// input limits and resource paths are documented on the Options fields.
 func DefaultOptions() Options {
 	return Options{
 		Enabled: true, Greeting: "Hello", DefaultName: "Goravel", MaxNameLength: 256,
@@ -41,6 +78,10 @@ func DefaultOptions() Options {
 
 // LoadOptions reads the host's native Goravel configuration without replacing
 // its configuration map or mutating application state.
+// A nil c uses DefaultOptions. Scalar values use the native typed getters;
+// routes.middleware, when present, must be []http.Middleware. Invalid middleware
+// types and Validate failures return an error with the options loaded so far.
+// The caller must treat an errored result as unusable.
 func LoadOptions(c contractsconfig.Config) (Options, error) {
 	o := DefaultOptions()
 	if c != nil {
@@ -69,6 +110,11 @@ func LoadOptions(c contractsconfig.Config) (Options, error) {
 var commandPrefix = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 var routeSegment = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 
+// Validate checks command naming, the name-length bound, resource-name syntax,
+// route-prefix syntax and non-nil middleware entries. These checks also apply
+// when the service is disabled; an empty route prefix is allowed only when
+// routes are disabled. It does not read stubs, parse templates, open a database,
+// or check that a router or resource file exists. Options is not modified.
 func (o Options) Validate() error {
 	if !commandPrefix.MatchString(o.CommandPrefix) {
 		return fmt.Errorf("%s.commands.prefix must start with a lowercase letter and contain only lowercase letters, digits, hyphens or underscores", metadata.Name)

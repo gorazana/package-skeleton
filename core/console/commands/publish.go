@@ -19,6 +19,8 @@ import (
 // Publish uses Goravel's vendor:publish command, then synchronizes Go source
 // registrations. It verifies output because native publishing may print an error
 // and return nil. It never runs migrations or removes application resources.
+// Publication changes application files and is not atomic across all resources;
+// run it as an exclusive setup operation and review the resulting source changes.
 type Publish struct {
 	signature      string
 	host           installation.Host
@@ -26,14 +28,29 @@ type Publish struct {
 	withMigrations bool
 }
 
+// NewPublish constructs the provider's publication command without validating
+// the host or publishing files. The host describes the target application's
+// paths, and artisan must support the native vendor:publish command.
+//
+// withMigrations includes migrations in the "all" tag and in registration
+// synchronization. The explicit "migrations" tag remains available when false.
+// The host type is internal to the package; applications normally obtain this
+// command through the service provider instead of constructing it directly.
 func NewPublish(signature string, host installation.Host, artisan console.Artisan, withMigrations bool) *Publish {
 	return &Publish{signature: signature, host: host, artisan: artisan, withMigrations: withMigrations}
 }
 
+// Signature returns the command name supplied to NewPublish.
 func (c *Publish) Signature() string { return c.signature }
+
+// Description supplies the publication command's Artisan help text.
 func (*Publish) Description() string {
 	return "Publish package resources and wire application overrides using Goravel"
 }
+
+// Extend declares --tag, which defaults to "config", and --force, which defaults
+// to false. Supported tags are config, provider, stubs, migrations, and all;
+// Handle also accepts a package-prefixed tag such as "skeleton-config".
 func (*Publish) Extend() command.Extend {
 	return command.Extend{Flags: []command.Flag{
 		&command.StringFlag{Name: "tag", Value: "config", Usage: "config, provider, stubs, migrations, or all"},
@@ -41,6 +58,16 @@ func (*Publish) Extend() command.Extend {
 	}}
 }
 
+// Handle validates publication paths, publishes the selected resources, verifies
+// their contents, and synchronizes the application's Go registrations. Existing
+// published files are preserved unless --force is supplied. Symlinks in target
+// paths and non-regular target files are rejected before native publication.
+//
+// Invalid tags, unavailable Artisan, unsafe paths, publication failures, content
+// mismatches, and registration failures return errors. An error may follow
+// successful writes, so callers should inspect the application before retrying.
+// Published Go configuration, providers, and migrations require an application
+// rebuild; Handle does not execute migrations.
 func (c *Publish) Handle(ctx console.Context) error {
 	tags, err := publicationTags(ctx.Option("tag"), c.withMigrations)
 	if err != nil {
