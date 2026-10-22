@@ -108,14 +108,14 @@ The workbench demonstrates the full application flow: route → controller → a
 
 ## Project layout
 
-Build package features in `app/`. Keep the root provider and public API small; the workbench is a separate consuming application. [Package architecture](docs/ARCHITECTURE.md) explains where models, actions, queries, HTTP components, frontend resources, and tests belong, and where each is registered.
+Build package features in `core/`. The workbench and consuming applications keep their normal `app/` directories. Keep the root provider and public API small; the workbench is a separate consuming application. [Package architecture](docs/ARCHITECTURE.md) explains where models, actions, queries, HTTP components, frontend resources, and tests belong, and where each is registered.
 
 | Location | Purpose |
 | --- | --- |
-| `app/services/`, `config/`, `contracts/` | Package behavior and configurable public API |
-| `app/providers/`, `facades/`, `app/console/commands/` | Native Goravel integration |
-| `app/models/`, `app/actions/`, `app/queries/` | Package persistence and use cases |
-| `app/http/`, `routes/` | Package controllers, requests, responses, middleware, and opt-in routes |
+| `core/services/`, `config/`, `contracts/` | Package behavior and configurable public API |
+| `core/providers/`, `facades/`, `core/console/commands/` | Native Goravel integration |
+| `core/models/`, `core/actions/`, `core/queries/` | Package persistence and use cases |
+| `core/http/`, `routes/` | Package controllers, requests, responses, middleware, and opt-in routes |
 | `package.go`, `service_provider.go` | Thin public API and native installation entry |
 | `database/`, `resources/`, `setup/`, `internal/` | Migrations, publishable files, installation, and private implementation |
 | `workbench/` | Consuming Goravel app, application examples, development command, and its tests and CI script |
@@ -151,6 +151,7 @@ Replace `acme/goravel-example` with your repository. A repository created with *
 
 ## Guides
 
+- [Upgrading from the previous layout](docs/UPGRADING.md)
 - [Package architecture and registration](docs/ARCHITECTURE.md)
 - [Workbench application](workbench/README.md)
 - [Frontend packages: views, templ, and Inertia](docs/FRONTEND.md)

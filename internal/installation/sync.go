@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/format"
+	"go/token"
 	"io"
 	"os"
 	"path/filepath"
@@ -121,27 +122,42 @@ func (h Host) transform(withMigrations, uninstall, commit bool) error {
 }
 
 func applyLocation(loc location, filename string, migration, uninstall bool) error {
-	for _, choice := range loc.choices {
-		if !choice.present || registrationCount(loc.list, choice) == 0 {
-			continue
-		}
-		var err error
-		switch {
-		case loc.legacy:
-			err = modify.GoFile(filename).Find(match.ProvidersInConfig()).Modify(modify.Unregister(choice.expression())).Apply()
-			if err == nil {
-				err = modify.GoFile(filename).Find(match.Imports()).Modify(modify.RemoveImport(choice.path, choice.alias)).Apply()
-			}
-		case migration:
-			err = modify.UnregisterMigration(choice.importSpec(), choice.expression()).Apply()
-		default:
-			err = modify.UnregisterProvider(choice.importSpec(), choice.expression()).Apply()
-		}
-		if err != nil {
+	if !migration {
+		if handled, err := preserveProviderInitializers(loc, filename, uninstall); handled || err != nil {
 			return err
 		}
 	}
-	if uninstall || loc.selected < 0 {
+	selectedPresent := false
+	for i, choice := range loc.choices {
+		if !choice.present || registrationCount(loc.list, choice) == 0 {
+			continue
+		}
+		// Native Register/Unregister compare the complete expression. Replacing
+		// an already-selected configured literal with &Provider{} would either
+		// duplicate it or discard host callbacks. Keep it byte-for-byte.
+		if !uninstall && i == loc.selected && registrationCount(loc.list, choice) == 1 {
+			selectedPresent = true
+			continue
+		}
+		for _, expression := range registrationExpressions(loc.list, choice) {
+			var err error
+			switch {
+			case loc.legacy:
+				err = modify.GoFile(filename).Find(match.ProvidersInConfig()).Modify(modify.Unregister(expression)).Apply()
+				if err == nil {
+					err = modify.GoFile(filename).Find(match.Imports()).Modify(modify.RemoveImport(choice.path, choice.alias)).Apply()
+				}
+			case migration:
+				err = modify.UnregisterMigration(choice.importSpec(), expression).Apply()
+			default:
+				err = modify.UnregisterProvider(choice.importSpec(), expression).Apply()
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if uninstall || loc.selected < 0 || selectedPresent {
 		return nil
 	}
 	choice := loc.choices[loc.selected]
@@ -159,6 +175,36 @@ func applyLocation(loc location, filename string, migration, uninstall bool) err
 	default:
 		return modify.RegisterProvider(choice.importSpec(), choice.expression()).Apply()
 	}
+}
+
+func registrationExpressions(list *ast.CompositeLit, choice registration) []string {
+	if list == nil || !choice.present {
+		return nil
+	}
+	var expressions []string
+	for _, original := range list.Elts {
+		expression := original
+		if unary, ok := expression.(*ast.UnaryExpr); ok {
+			expression = unary.X
+		}
+		literal, ok := expression.(*ast.CompositeLit)
+		if !ok {
+			continue
+		}
+		selector, ok := literal.Type.(*ast.SelectorExpr)
+		if !ok {
+			continue
+		}
+		alias, ok := selector.X.(*ast.Ident)
+		if !ok || alias.Name != choice.alias || selector.Sel.Name != choice.typeName {
+			continue
+		}
+		var out bytes.Buffer
+		if err := format.Node(&out, token.NewFileSet(), original); err == nil {
+			expressions = append(expressions, out.String())
+		}
+	}
+	return expressions
 }
 
 func verifyStage(p plan, stagePath func(string) string, uninstall bool) error {

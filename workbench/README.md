@@ -58,7 +58,7 @@ import "github.com/elcomware/goravel-package-skeleton/workbench/app/facades"
 message, err := facades.Skeleton().Greet("Ada")
 ```
 
-The package also registers `GET /skeleton/greet` through its own `app/http` and `routes/` code. This workbench explicitly enables that optional route; consuming applications opt in through package configuration.
+The package also registers `GET /skeleton/greet` through its own `core/http` and `routes/` code. This workbench explicitly enables that optional route; consuming applications opt in through package configuration.
 
 The facade uses the implementation selected by the application container; it does not keep a separate service cache. The application's provider is the place for additional bindings and package replacements.
 

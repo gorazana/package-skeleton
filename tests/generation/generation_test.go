@@ -71,10 +71,10 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			}
 			for _, name := range []string{
 				"README.md", "LICENSE", "CHANGELOG.md", "go.mod", "go.sum", "setup/setup.go", ".gitattributes",
-				"package.go", "app/services/service.go", "app/providers/service_provider.go",
+				"package.go", "core/services/service.go", "core/providers/service_provider.go",
 				"config/options.go", "routes/web.go", "resources/embed.go", "resources/stubs/greeting.stub",
-				"app/models/" + profile.pkg + "_record.go",
-				"facades/" + profile.pkg + ".go", "app/console/commands/greet.go",
+				"core/models/" + profile.pkg + "_record.go",
+				"facades/" + profile.pkg + ".go", "core/console/commands/greet.go",
 				"workbench/cmd/workbench/main.go", "workbench/ci/verify.sh", "workbench/Makefile",
 				"workbench/.air.toml", "workbench/tools/go.mod", "workbench/tools/go.sum",
 				"config/" + profile.pkg + ".go.stub", "resources/publish/provider.go.stub",
@@ -91,7 +91,7 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			} {
 				read(t, output, name)
 			}
-			for _, name := range []string{"template.json", "README.package.md", "docs/CHANGELOG.package.md", "cmd/configure", "cmd/workbench", "commands", "console", "service.go", "options.go", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
+			for _, name := range []string{"app", "template.json", "README.package.md", "docs/CHANGELOG.package.md", "cmd/configure", "cmd/workbench", "commands", "console", "service.go", "options.go", "internal/scaffold", "tests/generation", "docs/superpowers", "docs/RESEARCH.md", "docs/IMPLEMENTATION_STATUS.md", "docs/UPGRADING.md", "workbench/.env", "workbench/database/workbench.sqlite"} {
 				if _, err := os.Lstat(filepath.Join(output, filepath.FromSlash(name))); !os.IsNotExist(err) {
 					t.Errorf("authoring or runtime path was emitted: %s (%v)", name, err)
 				}

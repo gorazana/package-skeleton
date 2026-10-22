@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-10-22
+
+- Move reusable package implementation from `app/` to `core/`, including generated packages, imports, examples and documentation.
+- Preserve native consuming-application and workbench `app/` paths, provider identity and publication behavior.
+- Add generation coverage for the implementation/application boundary. This changes direct implementation import paths; see [upgrading](docs/UPGRADING.md).
+- Preserve configured provider fields, callbacks and comments during repeated installation and publication. Reject conflicting or unrepresentable provider replacements before changing application source.
+
 ## 0.1.1 — 2026-10-22
 
 - Verify generated module archives through an isolated proxy and Goravel's native package installer, including provider registration, runtime imports and execution outside the source tree.

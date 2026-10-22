@@ -22,17 +22,19 @@ type source struct {
 	name string
 	data []byte
 	file *ast.File
+	fset *token.FileSet
 	mode fs.FileMode
 }
 
 type location struct {
-	source   source
-	helper   string
-	inline   bool
-	legacy   bool
-	list     *ast.CompositeLit
-	choices  []registration
-	selected int
+	source    source
+	helper    string
+	inline    bool
+	legacy    bool
+	list      *ast.CompositeLit
+	choices   []registration
+	selected  int
+	embedding providerEmbedding
 }
 
 type registration struct {
@@ -139,6 +141,12 @@ func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
 		{path: h.providerImport, alias: metadata.Name + "providers", typeName: metadata.Provider},
 	}
 	p.provider.selected = selectedProvider
+	if publishedProvider {
+		p.provider.embedding, err = inspectProviderEmbedding(h.ProviderFile)
+		if err != nil {
+			return p, err
+		}
+	}
 	if err := resolveAliases(&p.provider); err != nil {
 		return p, err
 	}
@@ -200,7 +208,8 @@ func readSource(name string) (source, error) {
 	if err != nil {
 		return s, fmt.Errorf("read %s: %w", name, err)
 	}
-	s.file, err = parser.ParseFile(token.NewFileSet(), name, s.data, parser.AllErrors|parser.ParseComments)
+	s.fset = token.NewFileSet()
+	s.file, err = parser.ParseFile(s.fset, name, s.data, parser.AllErrors|parser.ParseComments)
 	if err != nil {
 		return s, fmt.Errorf("parse %s: %w", name, err)
 	}

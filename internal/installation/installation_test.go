@@ -464,3 +464,33 @@ func assertCount(t *testing.T, file, importPath, typeName string, want int) {
 		t.Fatalf("%s: found %d %s.%s registrations, want %d\n%s", file, count, importPath, typeName, want, read(t, file))
 	}
 }
+
+func TestSyncPreservesConfiguredProviderLiteral(t *testing.T) {
+	for _, layout := range []string{"modern", "legacy"} {
+		t.Run(layout, func(t *testing.T) {
+			host, root := fixture(t, layout)
+			file := filepath.Join(root, "bootstrap", "providers.go")
+			input := modernProviders
+			if layout == "legacy" {
+				file = filepath.Join(root, "config", "app.go")
+				input = legacyApp
+			}
+			input = strings.Replace(input, "import (", "import (\n ext "+strconv.Quote(metadata.Module), 1)
+			input = strings.Replace(input, "&providers.AppServiceProvider{}", "&providers.AppServiceProvider{}, &ext.ServiceProvider{Factory: customFactory}", 1)
+			write(t, file, input)
+			for range 2 {
+				if err := host.Sync(false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			assertCount(t, file, metadata.Module, "ServiceProvider", 1)
+			if !strings.Contains(read(t, file), "Factory: customFactory") {
+				t.Fatal("configured callback lost")
+			}
+			if err := host.Uninstall(); err != nil {
+				t.Fatal(err)
+			}
+			assertCount(t, file, metadata.Module, "ServiceProvider", 0)
+		})
+	}
+}

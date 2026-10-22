@@ -234,7 +234,7 @@ func assertDistributionArchive(t *testing.T, contents []byte, version module.Ver
 	}
 	for _, name := range []string{
 		"go.mod", "go.sum", "LICENSE", "package.go", "service_provider.go", "setup/setup.go",
-		"app/providers/service_provider.go", "config/parcel.go.stub", "resources/publish/provider.go.stub",
+		"core/providers/service_provider.go", "config/parcel.go.stub", "resources/publish/provider.go.stub",
 		"resources/stubs/greeting.stub", "internal/installation/installation.go",
 		"README.md", "docs/TESTING.md", "tests/unit/distribution_test.go",
 	} {

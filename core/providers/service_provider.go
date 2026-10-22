@@ -9,10 +9,10 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/packages"
 
-	"github.com/elcomware/goravel-package-skeleton/app/console/commands"
-	packageservices "github.com/elcomware/goravel-package-skeleton/app/services"
 	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
 	"github.com/elcomware/goravel-package-skeleton/contracts"
+	"github.com/elcomware/goravel-package-skeleton/core/console/commands"
+	packageservices "github.com/elcomware/goravel-package-skeleton/core/services"
 	packagecontainer "github.com/elcomware/goravel-package-skeleton/internal/container"
 	"github.com/elcomware/goravel-package-skeleton/internal/installation"
 	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
@@ -23,7 +23,7 @@ import (
 // Factory is an optional application hook; published application providers may
 // also override the container binding after calling this provider's Register.
 // Consumers register the root ServiceProvider, whose runtime identity includes
-// the exact Go package identifier instead of the shared app/providers name.
+// the exact Go package identifier instead of the shared core/providers name.
 type SkeletonServiceProvider struct {
 	Factory func(foundation.Application, packageconfig.Options) (contracts.Service, error)
 }

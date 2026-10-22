@@ -4,12 +4,12 @@ import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 
-	packageproviders "github.com/elcomware/goravel-package-skeleton/app/providers"
+	packageproviders "github.com/elcomware/goravel-package-skeleton/core/providers"
 )
 
 // ServiceProvider is the native registration entry point. A defined root type
 // keeps the exact Go package identifier in Goravel's provider registry; lifecycle
-// implementation stays in app/providers. Its Factory field remains configurable.
+// implementation stays in core/providers. Its Factory field remains configurable.
 type ServiceProvider packageproviders.SkeletonServiceProvider
 
 var _ foundation.ServiceProvider = (*ServiceProvider)(nil)

@@ -5,9 +5,9 @@ import (
 	contractsconfig "github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
 
-	packageservices "github.com/elcomware/goravel-package-skeleton/app/services"
 	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
 	"github.com/elcomware/goravel-package-skeleton/contracts"
+	packageservices "github.com/elcomware/goravel-package-skeleton/core/services"
 	packagecontainer "github.com/elcomware/goravel-package-skeleton/internal/container"
 )
 

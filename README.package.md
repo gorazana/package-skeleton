@@ -73,14 +73,14 @@ Existing files are preserved unless `--force` is requested. Rebuild after changi
 
 ## Structure and tests
 
-Package features live in `app/`; the root contains a small public API and native provider entry. [Architecture](docs/ARCHITECTURE.md) maps each component to its directory and registration point.
+Package features live in `core/`; application code stays in `workbench/app/` or the consuming application's `app/`. The root contains a small public API and native provider entry. [Architecture](docs/ARCHITECTURE.md) maps each component to its directory and registration point.
 
 | Location | Responsibility |
 | --- | --- |
-| `app/services/`, `config/`, `contracts/` | Package behavior and public contract |
-| `app/providers/`, `facades/`, `app/console/commands/` | Goravel integration |
-| `app/models/`, `app/actions/`, `app/queries/` | Persistence and use cases |
-| `app/http/`, `routes/` | Controllers, requests, responses, middleware, and optional package routes |
+| `core/services/`, `config/`, `contracts/` | Package behavior and public contract |
+| `core/providers/`, `facades/`, `core/console/commands/` | Goravel integration |
+| `core/models/`, `core/actions/`, `core/queries/` | Persistence and use cases |
+| `core/http/`, `routes/` | Controllers, requests, responses, middleware, and optional package routes |
 | `database/`, `resources/`, `setup/`, `internal/` | Migrations, publication, installation, and private implementation |
 | `tests/unit/`, `tests/feature/`, `tests/e2e/` | Package behavior, native integration, and installation/publishing acceptance |
 | `workbench/` | Consuming application, development tooling, tests, and CI script |

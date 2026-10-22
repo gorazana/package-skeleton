@@ -1,6 +1,8 @@
 # Package architecture
 
-This template separates the reusable Goravel package from the application that consumes it. Package implementation belongs in the root module's `app/` tree. The workbench has its own `app/` tree, framework configuration, drivers, environment, and development tooling.
+This template separates the reusable Goravel package from the application that consumes it. Package implementation belongs in the root module's `core/` tree. The workbench has its own `app/` tree, framework configuration, drivers, environment, and development tooling.
+
+The names make ownership visible in imports: `github.com/acme/goravel-example/core/models` is reusable package code, while `github.com/acme/application/app/models` belongs to an application. `core/` groups package implementation without changing native Goravel provider registration, config paths, or published application paths. It is an organizational convention; integration is defined by the provider and contracts, not by the parent directory's name.
 
 The root `package.go` and `service_provider.go` are small public entry points. They expose the package API and the provider used by native installation; business features belong in the directories below.
 
@@ -8,16 +10,16 @@ The root `package.go` and `service_provider.go` are small public entry points. T
 
 | Package path | Put here | Included example |
 | --- | --- | --- |
-| `app/services/` | Domain services and replaceable implementations | Configurable greeting service |
-| `app/actions/` | One application operation, especially a write/use case | Create a record through an injected native ORM query |
-| `app/queries/` | Read operations and reusable query logic | Find a record by ID |
-| `app/models/` | Package-owned Goravel ORM models | `SkeletonRecord`, matching the optional migration |
-| `app/http/controllers/` | HTTP orchestration and response selection | Package greeting endpoint |
-| `app/http/requests/` | Native form requests and input validation | Greeting request |
-| `app/http/responses/` | Response payload types and presenters | Greeting JSON payload |
-| `app/http/middleware/` | Native Goravel middleware | An enabled-service check; host middleware is configurable |
-| `app/providers/` | Container bindings and framework registration | Actual package `ServiceProvider` |
-| `app/console/commands/` | Native Artisan commands | Greet and resource publication commands |
+| `core/services/` | Domain services and replaceable implementations | Configurable greeting service |
+| `core/actions/` | One application operation, especially a write/use case | Create a record through an injected native ORM query |
+| `core/queries/` | Read operations and reusable query logic | Find a record by ID |
+| `core/models/` | Package-owned Goravel ORM models | `SkeletonRecord`, matching the optional migration |
+| `core/http/controllers/` | HTTP orchestration and response selection | Package greeting endpoint |
+| `core/http/requests/` | Native form requests and input validation | Greeting request |
+| `core/http/responses/` | Response payload types and presenters | Greeting JSON payload |
+| `core/http/middleware/` | Native Goravel middleware | An enabled-service check; host middleware is configurable |
+| `core/providers/` | Container bindings and framework registration | Actual package `ServiceProvider` |
+| `core/console/commands/` | Native Artisan commands | Greet and resource publication commands |
 | `contracts/` | Public interfaces and domain errors applications may depend on | Replaceable `Service` contract |
 | `facades/` | Convenient container-backed public API | `facades.Skeleton()` |
 | `config/` | Typed options, defaults, validation, and publishable configuration | `options.go` and `skeleton.go.stub` |
@@ -32,9 +34,9 @@ The root `package.go` and `service_provider.go` are small public entry points. T
 | `tests/` | Package unit, feature, process, and template-authoring tests | See the test layers below |
 | `workbench/` | Consuming Goravel app and all of its tooling | Real HTTP, Artisan, SQLite, and package examples |
 
-Directories containing only a README are extension locations. They do not claim to provide a frontend, factories, or seed data. The Go examples in `app/` are executable and exercised by tests.
+Directories containing only a README are extension locations. They do not claim to provide a frontend, factories, or seed data. The Go examples in `core/` are executable and exercised by tests.
 
-Create reusable package files in the root module's directories above. Artisan commands run inside `workbench/` operate on that consuming application, so its generators create application examples there. Keep package-owned models, controllers, and services in the parent package's `app/` tree.
+Create reusable package files in the root module's directories above. Artisan commands run inside `workbench/` operate on that consuming application, so its generators create application examples there. Keep package-owned models, controllers, and services in the parent package's `core/` tree.
 
 ## Where components are registered
 
@@ -42,7 +44,7 @@ Placing a file in a directory does not register it. Goravel integration is expli
 
 | Component | Registration or use |
 | --- | --- |
-| Package provider | Native `package:install` adds the root `ServiceProvider` to the consuming application. This thin entry point delegates to `app/providers/` while keeping the exact Go package identifier in Goravel's provider registry. Choose distinct Go package identifiers for packages used together. |
+| Package provider | Native `package:install` adds the root `ServiceProvider` to the consuming application. This thin entry point delegates to `core/providers/` while keeping the exact Go package identifier in Goravel's provider registry. Choose distinct Go package identifiers for packages used together. |
 | Service implementation | Bind it in `ServiceProvider.Register` with `app.Singleton` or `app.Bind`. Keep contracts in `contracts/`. |
 | Facade | Resolve the selected container binding. An app may wrap the package facade in its own `app/facades`. |
 | Controllers and requests | Wire controllers in `routes/`; invoke form-request validation from the controller. |
@@ -57,11 +59,11 @@ Placing a file in a directory does not register it. Goravel integration is expli
 
 Goravel runs providers' `Register` methods before `Boot`. Use `Register` for dependency bindings and `Boot` for commands, routes, resources, and other framework integrations. A provider relationship orders dependencies that exist; it does not install a missing driver. See the [native provider documentation](https://www.goravel.dev/architecture-concepts/service-providers.html).
 
-For a larger package, split registration into focused methods or helpers under `app/providers/`. Keep a single documented package entry point. If exposing additional native service providers, register them explicitly in the consuming app's provider list and declare their dependencies.
+For a larger package, split registration into focused methods or helpers under `core/providers/`. Keep a single documented package entry point. If exposing additional native service providers, register them explicitly in the consuming app's provider list and declare their dependencies.
 
 ## Dependency direction
 
-The root API delegates to `app/services`, `config`, and `app/providers`. Providers can load routes, and routes can use controllers. Controllers use the package facade or injected contracts. The facade resolves through `internal/container`, which depends on the contract rather than the root API.
+The root API delegates to `core/services`, `config`, and `core/providers`. Providers can load routes, and routes can use controllers. Controllers use the package facade or injected contracts. The facade resolves through `internal/container`, which depends on the contract rather than the root API.
 
 This direction prevents the cycle that would occur if a package controller imported a facade that imported the provider's root package. Package implementation should import `contracts`, `config`, or the relevant implementation package directly. The root API is the consumer-facing convenience layer.
 
@@ -94,7 +96,7 @@ The package controller resolves the configured service per request. Registering 
 
 ### Authentication and permissions
 
-Group related operations under paths such as `app/actions/authentication/` and `app/queries/permissions/`. Put user/role/membership persistence in `app/models/`, guard and store abstractions in `contracts/`, request validation in `app/http/requests/`, and access checks in native middleware or the application's gate integration. Bind replaceable implementations in the package provider. Expose guard names, connection selection, route enablement, and feature switches through validated configuration.
+Group related operations under paths such as `core/actions/authentication/` and `core/queries/permissions/`. Put user/role/membership persistence in `core/models/`, guard and store abstractions in `contracts/`, request validation in `core/http/requests/`, and access checks in native middleware or the application's gate integration. Bind replaceable implementations in the package provider. Expose guard names, connection selection, route enablement, and feature switches through validated configuration.
 
 The skeleton supplies the integration pattern; it does not implement authentication, authorization, or permissions. Add feature tests for each guard, role/permission rule, denial path, and any cross-tenant access boundary when those features are introduced.
 

@@ -6,9 +6,9 @@ import (
 
 	"github.com/goravel/framework/contracts/http"
 
-	packagerequests "github.com/elcomware/goravel-package-skeleton/app/http/requests"
-	packageresponses "github.com/elcomware/goravel-package-skeleton/app/http/responses"
 	"github.com/elcomware/goravel-package-skeleton/contracts"
+	packagerequests "github.com/elcomware/goravel-package-skeleton/core/http/requests"
+	packageresponses "github.com/elcomware/goravel-package-skeleton/core/http/responses"
 	packagefacades "github.com/elcomware/goravel-package-skeleton/facades"
 )
 

@@ -11,7 +11,7 @@ Replace the greeting example with your package's domain service while keeping th
 | Service lifecycle and dependency ordering | ServiceProvider and optional Relationship |
 | Dependencies and application replacements | Container Bind, Singleton, Instance, Make, and Fresh |
 | Application access | Package `facades/` with an optional application `app/facades` wrapper |
-| Console commands | `app/console/commands/`, contracts/console.Command, and app.Commands |
+| Console commands | `core/console/commands/`, contracts/console.Command, and app.Commands |
 | Package installation | setup command, packages.Setup and packages/modify |
 | Config and environment | Goravel Config with explicit per-key defaults |
 | Published assets | app.Publishes and vendor:publish with named groups |
@@ -26,7 +26,7 @@ Declare only dependencies a package actually uses. A relationship declaration or
 
 ## Familiar structure
 
-The root provider is a thin native entry. Implementations live under the package's own `app/`, with options and editable configuration in `config/`, and explicit route declarations in `routes/`. See [package architecture](ARCHITECTURE.md) for the directory and registration map. The workbench contains a real application with providers, controllers, services, facades, and a tested ORM model. Expand these existing directories as responsibilities grow. Add focused subpackages for larger domains, and introduce further conventional locations such as `app/events` or `app/jobs` when those features are needed. Keep the root service provider and setup entry point easy to find.
+The root provider is a thin native entry. Implementations live under the package's own `core/`, with options and editable configuration in `config/`, and explicit route declarations in `routes/`. See [package architecture](ARCHITECTURE.md) for the directory and registration map. The workbench contains a real application with providers, controllers, services, facades, and a tested ORM model. Expand these existing directories as responsibilities grow. Add focused subpackages for larger domains, and introduce `core/repositories/`, `core/events/`, or `core/jobs/` when those features are needed. Keep replaceable public interfaces in `contracts/`, and keep the root service provider and setup entry point easy to find.
 
 For route-enabled packages, expose route enablement, prefix and middleware configuration. Use the application's authentication/authorization and chosen HTTP driver. Keep public endpoints opt-in when the package is primarily administrative. For HTTP clients, accept context and configure timeout/retry behavior through package options and Goravel's native client where applicable.
 

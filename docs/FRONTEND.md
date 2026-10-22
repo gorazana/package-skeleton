@@ -1,6 +1,6 @@
 # Frontends for a Goravel package
 
-A package can deliver a documentation page, an administration screen, or reusable UI without becoming a second Goravel application. Keep its backend implementation in the package's `app/`, configuration in `config/`, route registration in `routes/`, and UI resources in `resources/`. The workbench remains the consuming application that registers and exercises those features.
+A package can deliver a documentation page, an administration screen, or reusable UI without becoming a second Goravel application. Keep its backend implementation in the package's `core/`, configuration in `config/`, route registration in `routes/`, and UI resources in `resources/`. The workbench remains the consuming application that registers and exercises those features.
 
 Choose the rendering approach that fits the package. The native-view, `templ`, and Inertia sections below are extension recipes. The core workbench exercises backend APIs; these recipes do not add a frontend, an asset publication group, JavaScript dependencies, or browser coverage to the skeleton.
 
@@ -18,7 +18,7 @@ Use the package name as a prefix for view names, browser assets, page identifier
 
 | Package path | Responsibility | Possible consuming application location |
 | --- | --- | --- |
-| `app/http/controllers/`, `app/http/middleware/` | Package HTTP behavior | Imported from the Go module; keep host-specific authentication wiring in the application |
+| `core/http/controllers/`, `core/http/middleware/` | Package HTTP behavior | Imported from the Go module; keep host-specific authentication wiring in the application |
 | `routes/` | Package route registration | Called by the provider or host's route setup, with explicit enablement and prefix |
 | `resources/views/example/` | Native `.tmpl` defaults | `resources/views/example/` for editable overrides |
 | `resources/templ/` | Optional `.templ` components and generated `*_templ.go` | Imported as Go code; application replacement components live in the host module |
@@ -120,11 +120,11 @@ Extend the package implementation, then demonstrate it in the consuming workbenc
 
 | Extension point | Change when adding a frontend |
 | --- | --- |
-| `app/providers/` | Declare required framework facilities; register the renderer/view resources at the right lifecycle stage |
+| `core/providers/` | Declare required framework facilities; register the renderer/view resources at the right lifecycle stage |
 | `config/options.go` and the published configuration stub | Add validated UI enablement, route, view, and asset settings with explicit defaults |
-| `routes/web.go` and `app/http/` | Register opt-in page routes and apply the host's required middleware |
+| `routes/web.go` and `core/http/` | Register opt-in page routes and apply the host's required middleware |
 | `internal/installation/installation.go` | Extend `Host.Groups()` with the resource destinations actually supported |
-| `app/console/commands/` | Extend the publisher's tag selection and output verification for those groups |
+| `core/console/commands/` | Extend the publisher's tag selection and output verification for those groups |
 | `resources/embed.go` | Add runtime defaults only when the corresponding loader supports them; embedding alone does not register a view or asset |
 | `workbench/` | Configure the consuming application, chosen frontend dependencies, and integration checks |
 

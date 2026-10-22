@@ -9,9 +9,9 @@ import (
 	contractsroute "github.com/goravel/framework/contracts/route"
 	frameworkroute "github.com/goravel/framework/route"
 
-	packagecontrollers "github.com/elcomware/goravel-package-skeleton/app/http/controllers"
-	packagemiddleware "github.com/elcomware/goravel-package-skeleton/app/http/middleware"
 	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
+	packagecontrollers "github.com/elcomware/goravel-package-skeleton/core/http/controllers"
+	packagemiddleware "github.com/elcomware/goravel-package-skeleton/core/http/middleware"
 	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
 )
 

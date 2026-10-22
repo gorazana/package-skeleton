@@ -20,9 +20,9 @@ import (
 	"github.com/goravel/framework/support/color"
 
 	packageapi "github.com/elcomware/goravel-package-skeleton"
-	packageactions "github.com/elcomware/goravel-package-skeleton/app/actions"
-	packagequeries "github.com/elcomware/goravel-package-skeleton/app/queries"
 	"github.com/elcomware/goravel-package-skeleton/contracts"
+	packageactions "github.com/elcomware/goravel-package-skeleton/core/actions"
+	packagequeries "github.com/elcomware/goravel-package-skeleton/core/queries"
 	packagemigrations "github.com/elcomware/goravel-package-skeleton/database/migrations"
 	packagefacades "github.com/elcomware/goravel-package-skeleton/facades"
 	appfacades "github.com/elcomware/goravel-package-skeleton/workbench/app/facades"

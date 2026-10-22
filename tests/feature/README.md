@@ -19,7 +19,7 @@ separate example of consuming the package through an application service and
 facade wrapper.
 
 The optional migration scenario creates a package model through
-`app/actions/CreateRecord`, reads it through `app/queries/FindRecord`, and checks
+`core/actions/CreateRecord`, reads it through `core/queries/FindRecord`, and checks
 real SQLite IDs and timestamps. It also checks invalid input and missing records.
 Migration execution remains an explicit application choice.
 

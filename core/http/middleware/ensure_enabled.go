@@ -5,8 +5,8 @@ import (
 
 	"github.com/goravel/framework/contracts/http"
 
-	packageresponses "github.com/elcomware/goravel-package-skeleton/app/http/responses"
 	"github.com/elcomware/goravel-package-skeleton/contracts"
+	packageresponses "github.com/elcomware/goravel-package-skeleton/core/http/responses"
 	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
 )
 

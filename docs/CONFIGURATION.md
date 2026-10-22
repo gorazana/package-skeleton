@@ -74,4 +74,4 @@ Package integration code resolves the selected implementation through `skeleton.
 
 The optional package endpoint is `GET /<routes.prefix>/greet`. It is disabled by default. The workbench explicitly enables it to demonstrate package-owned HTTP behavior alongside the application's own controller.
 
-Set `routes.enabled` to true in the consuming application and supply its normal Goravel HTTP router/driver. Add native middleware objects to `routes.middleware`; the package attaches them to its route group. Registration happens in `app/providers/service_provider.go` during Boot. Models, actions, queries, requests, responses, and their registration points are mapped in [Architecture](ARCHITECTURE.md).
+Set `routes.enabled` to true in the consuming application and supply its normal Goravel HTTP router/driver. Add native middleware objects to `routes.middleware`; the package attaches them to its route group. Registration happens in `core/providers/service_provider.go` during Boot. Models, actions, queries, requests, responses, and their registration points are mapped in [Architecture](ARCHITECTURE.md).

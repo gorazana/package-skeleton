@@ -6,7 +6,7 @@ import (
 
 	"github.com/goravel/framework/contracts/database/orm"
 
-	packagemodels "github.com/elcomware/goravel-package-skeleton/app/models"
+	packagemodels "github.com/elcomware/goravel-package-skeleton/core/models"
 	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
 )
 

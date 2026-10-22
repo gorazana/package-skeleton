@@ -24,7 +24,7 @@ func TestGeneratedIdentifiersKeepImportsDistinct(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, identifier := range []string{
-		"services", "models", "frameworkfacades", "packagefacades", "appfacades", "packageapi",
+		"core", "services", "models", "frameworkfacades", "packagefacades", "appfacades", "packageapi",
 		"binding", "contractsfoundation", "greeting",
 	} {
 		t.Run(identifier, func(t *testing.T) {
