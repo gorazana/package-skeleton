@@ -1,6 +1,6 @@
 # Verification evidence
 
-Date: 21 October 2026. Framework baseline: Goravel v1.18.0.
+Updated: 22 October 2026. Framework baseline: Goravel v1.18.0.
 
 This record covers the package architecture, authoring experience, and live-reload revision. The GitHub Actions run for a particular commit is the authority for that commit's CI result. Current commands and test boundaries are documented in [Testing](TESTING.md).
 
@@ -23,6 +23,8 @@ Package vet and the unit, feature, command, resource, installer, and initializer
 A separate fresh generated package was run with **Go 1.25.0**, using only the documented `serve` command. Live HTTP checks confirmed successive changes to the parent package service, workbench service, `.env`, and embedded package stub. Both the workbench route and package-owned route returned the updated responses. The native application key remained unchanged and Ctrl-C closed the listener.
 
 Independent source review corrected Air's nested directory exclusions for Windows path separators and isolated the tool build from an application's `go.work`. The regression includes both conditions. Cross-platform execution results belong to the completed GitHub Actions run for the release commit.
+
+The HTTP fixture also resolves temporary-directory symlinks before declaring its Go workspace. macOS can otherwise expose one checkout through both `/var` and `/private/var`, causing Go to reject the application as outside its workspace when the shell uses the physical path. A direct Go build reproduced this path mismatch without Air; using a canonical fixture path corrected it.
 
 Air reloads the server; the browser still needs a refresh. Frontend HMR and automatic browser refresh are separate optional integrations. One bounded upstream behavior remains: cancelling Air during an active build can leave that build command running until it finishes, and a rapid-startup cancellation can expose an Air watcher cleanup panic. Normal running-application shutdown is covered above; this record does not claim that every compiler subprocess is immediately cancelled on Unix.
 

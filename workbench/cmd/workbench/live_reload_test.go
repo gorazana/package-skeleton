@@ -19,7 +19,13 @@ import (
 // the command. A small HTTP app keeps the watcher test independent of Goravel's
 // process-global facades; the workbench suite separately boots the native app.
 func TestServeReloadsPackageAndWorkbench(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "package with spaces")
+	// macOS exposes its temporary directory through a /var symlink. Go's
+	// workspace paths and the shell's physical working directory must agree.
+	temporary, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := filepath.Join(temporary, "package with spaces")
 	workbench := filepath.Join(root, "workbench")
 	if err := os.MkdirAll(filepath.Join(workbench, "resources", "views"), 0755); err != nil {
 		t.Fatal(err)

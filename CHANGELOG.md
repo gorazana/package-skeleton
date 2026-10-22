@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.1.0 — 2026-10-21
+## 0.1.0 — 2026-10-22
 
 - Native Goravel 1.18 extension skeleton with configurable provider/service integration.
 - Named publication groups, application resource precedence and non-destructive removal of registrations.
