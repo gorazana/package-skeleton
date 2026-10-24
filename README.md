@@ -11,7 +11,7 @@ Build native Goravel packages with a service provider, container binding, facade
 Clone it into the directory you want to use for your package:
 
 ```sh
-git clone https://github.com/gorazana/package-skeleton.git goravel-example
+git clone https://github.com/gorazana/package-skeleton.git example
 cd goravel-example
 ```
 
@@ -161,3 +161,13 @@ Replace `acme/goravel-example` with your repository. A repository created with *
 - [Testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md)
 
 [MIT license](LICENSE).
+
+## Package families and delivery design (in development)
+
+Gorazana is evolving this skeleton into a configurable package factory. The generator now accepts `--family` and `--delivery` values and validates combinations, but **only `framework/hybrid` produces source today**. Other profiles are explicitly rejected until each is implemented and tested; selecting a profile is not a shortcut to a finished installer. The interactive wizard also displays these choices.
+
+```sh
+go run ./cmd/configure --yes --owner gorazana --name media --family framework --delivery hybrid --dry-run
+```
+
+Package families: `library`, `framework`, `api`, `admin`, `domain`, `adapter`, `tool`. Delivery modes: `embedded`, `hybrid`, `application-owned`. Read [universal package architecture](docs/UNIVERSAL_PACKAGE_ARCHITECTURE.md) for the distinct resource, ownership and lifecycle requirements. Migrations, provider publishing, stubs, host source export, frontend adapters and updates must remain separate choices, and no unsupported combination should be treated as shipped.
