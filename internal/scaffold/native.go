@@ -14,7 +14,7 @@ func NativeContracts(names []string) ([]string, error) {
   "validation": true, "route": true, "hash": true, "crypt": true,
  }
  seen := map[string]bool{}
- var out []string
+ out := []string{}
  for _, name := range names {
   name = strings.ToLower(strings.TrimSpace(name))
   if !allowed[name] { return nil, fmt.Errorf("unknown native Goravel contract %q", name) }
