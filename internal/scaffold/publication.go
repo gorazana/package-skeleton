@@ -57,7 +57,7 @@ func setPublication(data []byte,groups []string)([]byte,error){
  if len(found)==0 {
   // Legacy synthetic template fixtures predate publication metadata.
   // They are accepted only when the caller leaves all four groups enabled.
-  if len(groups)==len(publicationGroups) { return data,nil }
+  if len(groups)==len(publicationGroups) || len(groups)==0 { return data,nil }
   return nil,fmt.Errorf("template metadata lacks the publication flags required for custom selection")
  }
  if len(found)!=len(expected) {return nil,fmt.Errorf("package metadata has incomplete publication flags")}
