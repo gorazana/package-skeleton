@@ -1,7 +1,7 @@
 GO ?= go
 GOFMT ?= gofmt
 
-.PHONY: test integration vet format format-check verify coverage coverage-all coverage-workbench coverage-workbench-baseline coverage-baseline coverage-check coverage-report-tests
+.PHONY: test integration vet format format-check verify coverage coverage-all coverage-workbench coverage-workbench-baseline coverage-baseline coverage-check coverage-release coverage-report-tests
 
 test:
 	$(GO) test -race -parallel=2 -timeout=30m -count=1 ./...
@@ -18,26 +18,40 @@ format-check:
 integration:
 	$(GO) test -tags=integration -count=1 ./tests/e2e
 
-verify: format-check vet test integration
+# Everything CI runs: formatting, vet, race tests, integration, workbench,
+# terminal smoke (skeleton only), release guards and go mod tidy check.
+verify:
+	bash scripts/ci/verify.sh
 
+# Coverage: see docs/TESTING_AND_COVERAGE.md. Reports are written to coverage/.
 coverage-report-tests:
 	python3 -m unittest discover -s scripts/coverage -p 'test_*.py'
 
+# Root module: unit/feature tests plus real consumer processes (tests/e2e).
 coverage: coverage-report-tests
 	bash scripts/coverage/run.sh
 
-coverage-baseline: coverage-report-tests
-	COVERAGE_NO_GATE=1 bash scripts/coverage/run.sh
-	python3 scripts/coverage/gate.py coverage/report.json --set-baseline
-
-coverage-check:
-	python3 scripts/coverage/gate.py coverage/report.json
-
+# Nested workbench module, measured and gated separately ("not applicable" if absent).
 coverage-workbench: coverage-report-tests
 	bash scripts/coverage/workbench.sh
 
 coverage-all: coverage coverage-workbench
 
+# Re-check the last reports against the committed baselines without re-running tests.
+coverage-check:
+	python3 scripts/coverage/gate.py coverage/report.json
+	@if [ -f workbench/go.mod ]; then python3 scripts/coverage/gate.py coverage/workbench.json --baseline .coverage-workbench-baseline.json; else echo 'Workbench coverage: not applicable (no workbench module).'; fi
+
+# Release evidence: every scope must have a committed baseline and pass it.
+coverage-release:
+	COVERAGE_REQUIRE_BASELINE=1 $(MAKE) coverage-all
+
+# Deliberately (re)record this package's own baseline; review and commit the file.
+coverage-baseline: coverage-report-tests
+	COVERAGE_NO_GATE=1 bash scripts/coverage/run.sh
+	python3 scripts/coverage/gate.py coverage/report.json --set-baseline
+
 coverage-workbench-baseline: coverage-report-tests
-	COVERAGE_NO_GATE=1 bash scripts/coverage/workbench.sh
+	@if [ ! -f workbench/go.mod ]; then echo 'Not applicable: no workbench module.'; exit 0; fi; \
+	COVERAGE_NO_GATE=1 bash scripts/coverage/workbench.sh && \
 	python3 scripts/coverage/gate.py coverage/workbench.json --baseline .coverage-workbench-baseline.json --set-baseline

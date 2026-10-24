@@ -60,7 +60,7 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 		sources[target] = string(content)
 	}
 	sources[".gitignore"] = "/vendor/\n/.build/\n/coverage.out\n/coverage/\n__pycache__/\n*.py[cod]\n"
-	sources["Makefile"] = "GO ?= go\n.PHONY: test vet verify coverage coverage-all coverage-baseline coverage-check\ntest:\n\t$(GO) test -race -count=1 ./...\nvet:\n\t$(GO) vet ./...\nverify:\n\tbash scripts/ci/verify.sh\ncoverage:\n\tbash scripts/coverage/run.sh\ncoverage-baseline:\n\tCOVERAGE_NO_GATE=1 bash scripts/coverage/run.sh\n\tpython3 scripts/coverage/gate.py coverage/report.json --set-baseline\ncoverage-check:\n\tpython3 scripts/coverage/gate.py coverage/report.json\ncoverage-all: coverage\n"
+	sources["Makefile"] = libraryMakefile
 	files := make([]file, 0, len(sources)+1)
 	for name, content := range sources {
 		files = append(files, file{name: name, data: []byte(content), mode: 0644})
@@ -69,3 +69,32 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 	sort.Slice(files, func(i, j int) bool { return files[i].name < files[j].name })
 	return files, nil
 }
+
+// libraryMakefile mirrors the framework targets. Library-only scopes that do
+// not exist say "not applicable" rather than failing or claiming to pass.
+const libraryMakefile = `GO ?= go
+.PHONY: test vet verify integration coverage coverage-all coverage-check coverage-release coverage-baseline coverage-workbench coverage-workbench-baseline coverage-report-tests
+test:
+	$(GO) test -race -count=1 ./...
+vet:
+	$(GO) vet ./...
+verify:
+	bash scripts/ci/verify.sh
+integration:
+	@echo 'Not applicable: plain libraries have no Goravel consumer integration suite.'
+coverage-report-tests:
+	python3 -m unittest discover -s scripts/coverage -p 'test_*.py'
+coverage: coverage-report-tests
+	bash scripts/coverage/run.sh
+coverage-workbench:
+	@echo 'Not applicable: plain libraries have no workbench module.'
+coverage-workbench-baseline: coverage-workbench
+coverage-all: coverage
+coverage-check:
+	python3 scripts/coverage/gate.py coverage/report.json
+coverage-release:
+	COVERAGE_REQUIRE_BASELINE=1 $(MAKE) coverage
+coverage-baseline: coverage-report-tests
+	COVERAGE_NO_GATE=1 bash scripts/coverage/run.sh
+	python3 scripts/coverage/gate.py coverage/report.json --set-baseline
+`

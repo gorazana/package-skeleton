@@ -191,11 +191,26 @@ func temporaryDirectory(t *testing.T) string {
 	return root
 }
 
+// integrationCoverage returns the directory for process coverage when the
+// coverage runner requests consumer evidence. Binaries built by this test then
+// record which package statements the real setup command and consuming
+// application executed; scripts/coverage/run.sh converts and merges them.
+func integrationCoverage() string { return os.Getenv("GORAZANA_INTEGRATION_COVERDIR") }
+
 func run(t *testing.T, dir string, success bool, executable string, args ...string) string {
 	t.Helper()
+	coverage := integrationCoverage()
+	if coverage != "" && executable == "go" && len(args) > 0 && args[0] == "build" {
+		// Go emits process coverage only when the main package is instrumented
+		// too; the runner later keeps only this module's statements.
+		args = append([]string{"build", "-cover", "-covermode=atomic", "-coverpkg=./...," + metadata.Module + "/..."}, args[1:]...)
+	}
 	cmd := exec.Command(executable, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "APP_KEY=01234567890123456789012345678901", "APP_ENV=testing", "APP_DEBUG=false", "GOWORK=off", "GOTOOLCHAIN=local")
+	if coverage != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+coverage)
+	}
 	out, err := cmd.CombinedOutput()
 	if success && err != nil {
 		t.Fatalf("%s %v failed: %v\n%s", executable, args, err, out)
