@@ -31,6 +31,8 @@ import (
 // Otherwise Output must be a new directory outside the template source whose
 // parent already exists. InPlace and Output are mutually exclusive.
 type Options struct {
+	PublishSelected bool
+	PublishGroups []string
 	Native          []string
 	Profile        Profile
 	Module         string
@@ -46,6 +48,7 @@ type Options struct {
 // Result describes either the generated package or a validated dry run.
 // It deliberately makes no claim that dependencies or tests were executed.
 type Result struct {
+	PublishGroups []string `json:"publish_groups"`
 	Native          []string `json:"native_contracts"`
 	Family         PackageFamily `json:"family"`
 	Delivery       DeliveryMode `json:"delivery"`
@@ -108,6 +111,11 @@ func Generate(source string, options Options) (Result, error) {
 	native, nativeErr := NativeContracts(options.Native)
 	if nativeErr != nil { return Result{}, nativeErr }
 	if profile.Family == FamilyLibrary && len(native) > 0 { return Result{}, errors.New("embedded plain Go libraries cannot declare mandatory Goravel contracts") }
+	published:=append([]string(nil),publicationGroups...)
+	if options.PublishSelected {
+		published = append([]string{},options.PublishGroups...)
+		if profile.Family==FamilyLibrary && len(published)>0 { return Result{}, errors.New("embedded libraries cannot publish Goravel resources") }
+	}
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
 	}
@@ -168,7 +176,7 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{Native: native, Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	result := Result{PublishGroups: published, Native: native, Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
 	if profile.Family == FamilyLibrary && profile.Delivery == DeliveryEmbedded {
 		if options.InPlace {
 			return Result{}, errors.New("library/embedded generation requires --output; in-place conversion of a framework template is unsafe")
@@ -350,9 +358,9 @@ func collect(root *os.Root, config manifest, result Result) ([]file, error) {
 			}
 			if destination == "internal/metadata/metadata.go" {
 				data, err = setMigrations(data, result.WithMigrations)
-				if err != nil {
-					return err
-				}
+				if err != nil { return err }
+				data, err = setPublication(data, result.PublishGroups)
+				if err != nil { return err }
 				metadataFound = true
 			}
 			if strings.HasSuffix(destination, ".go") {
