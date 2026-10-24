@@ -10,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 var (
