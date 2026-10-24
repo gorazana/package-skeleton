@@ -63,3 +63,58 @@ jobs:
       - name: Verify source, consumers and release tooling
         shell: bash
         run: bash scripts/ci/verify.sh
+
+  coverage:
+    # Independent job: avoids hiding coverage failure behind a slower platform matrix.
+    # Public repos run automatically; private repos must opt in to hosted minutes.
+    if: github.event.repository.private == false || vars.ENABLE_HOSTED_CI == 'true'
+    name: Statement coverage and regression gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: stable
+          cache-dependency-path: '**/go.sum'
+      - name: Verify reporter and run the full coverage suite
+        shell: bash
+        run: make coverage-all
+      - name: Upload reviewable coverage evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-report-${{ github.sha }}
+          path: coverage/
+          if-no-files-found: warn
+          retention-days: 30
+
+  coverage_self_hosted:
+    # Self-hosted is trusted pushes only; never pull_request_target or fork PRs.
+    if: vars.ENABLE_COVERAGE_CI == 'true' && vars.SELF_HOSTED_RUNNER_LABELS != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    name: Private-runner coverage
+    runs-on: ${{ fromJSON(vars.SELF_HOSTED_RUNNER_LABELS || '["self-hosted"]') }}
+    timeout-minutes: 90
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Run coverage and regression gate
+        shell: bash
+        run: make coverage-all
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: private-coverage-${{ github.sha }}
+          path: coverage/
+          if-no-files-found: warn
+          retention-days: 30
