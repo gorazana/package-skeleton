@@ -31,6 +31,7 @@ import (
 // Otherwise Output must be a new directory outside the template source whose
 // parent already exists. InPlace and Output are mutually exclusive.
 type Options struct {
+	Native          []string
 	Profile        Profile
 	Module         string
 	Package        string
@@ -45,6 +46,7 @@ type Options struct {
 // Result describes either the generated package or a validated dry run.
 // It deliberately makes no claim that dependencies or tests were executed.
 type Result struct {
+	Native          []string `json:"native_contracts"`
 	Family         PackageFamily `json:"family"`
 	Delivery       DeliveryMode `json:"delivery"`
 	Module         string   `json:"module"`
@@ -103,6 +105,9 @@ func Generate(source string, options Options) (Result, error) {
 	profile, profileErr := options.Profile.Normalize()
 	if profileErr != nil { return Result{}, profileErr }
 	if err := profile.Active(); err != nil { return Result{}, err }
+	native, nativeErr := NativeContracts(options.Native)
+	if nativeErr != nil { return Result{}, nativeErr }
+	if profile.Family == FamilyLibrary && len(native) > 0 { return Result{}, errors.New("embedded plain Go libraries cannot declare mandatory Goravel contracts") }
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
 	}
@@ -163,7 +168,7 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	result := Result{Native: native, Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
 	if profile.Family == FamilyLibrary && profile.Delivery == DeliveryEmbedded {
 		if options.InPlace {
 			return Result{}, errors.New("library/embedded generation requires --output; in-place conversion of a framework template is unsafe")
@@ -331,6 +336,14 @@ func collect(root *os.Root, config manifest, result Result) ([]file, error) {
 			if utf8.Valid(data) && !bytes.ContainsRune(data, 0) {
 				text := transform(string(data), config.Source, result)
 				data = []byte(text)
+			}
+			if destination == "package.gorazana.json" {
+				var declaration map[string]any
+				if err := json.Unmarshal(data, &declaration); err != nil { return fmt.Errorf("package declaration: %w",err) }
+				declaration["capabilities"] = result.Native
+				data, err = json.MarshalIndent(declaration, "", "  ")
+				if err != nil { return err }
+				data = append(data, '\n')
 			}
 			if path.Base(destination) == "go.mod" {
 				data = []byte(fixLocalRequirement(string(data), result.Module))
