@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/mod/module"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func TestNativeGoravelInstallationPublishingAndApplicationOverrides(t *testing.T) {
