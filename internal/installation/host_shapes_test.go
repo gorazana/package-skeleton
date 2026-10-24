@@ -153,3 +153,103 @@ func TestMigrationRegistrationIsRemovedOnUninstall(t *testing.T) {
 	assertCount(t, migrations, metadata.Module+"/database/migrations", metadata.MigrationType, 0)
 	assertCount(t, filepath.Join(root, "bootstrap", "providers.go"), metadata.Module, "ServiceProvider", 1)
 }
+
+// Real applications vary their bootstrap style. Each supported variant must be
+// wired exactly once and unwired cleanly, leaving the application's own code.
+func TestSyncHandlesBootstrapVariantsFromRealApplications(t *testing.T) {
+	quoted := strconv.Quote(metadata.Module)
+	for _, tc := range []struct {
+		name, layout, file, source string
+	}{
+		{"boot as an expression statement", "modern", "bootstrap/app.go", `package bootstrap
+import (
+	contractsfoundation "github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/foundation"
+)
+var app contractsfoundation.Application
+func Boot() {
+	foundation.Setup().WithProviders(Providers).Start()
+}
+`},
+		{"provider list with calls and unqualified literals", "modern", "bootstrap/providers.go", `package bootstrap
+import (
+	"github.com/goravel/framework/contracts/foundation"
+	"example.com/host/app/providers"
+)
+type local struct{ foundation.ServiceProvider }
+func custom() foundation.ServiceProvider { return &providers.AppServiceProvider{} }
+func Providers() []foundation.ServiceProvider {
+	return []foundation.ServiceProvider{custom(), &local{}, &providers.AppServiceProvider{}}
+}
+`},
+		{"legacy config with other sections", "legacy", "config/app.go", `package config
+import (
+	"github.com/goravel/framework/contracts/foundation"
+	"github.com/goravel/framework/facades"
+	"example.com/host/app/providers"
+)
+func init() {
+	config := facades.Config()
+	config.Add("database", map[string]any{"default": "sqlite"})
+	facades.Config().Add("cache", map[string]any{})
+	config.Add("app", map[string]any{
+		"name":      "host",
+		"providers": []foundation.ServiceProvider{&providers.AppServiceProvider{}},
+	})
+}
+`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host, root := fixture(t, tc.layout)
+			file := filepath.Join(root, filepath.FromSlash(tc.file))
+			write(t, file, tc.source)
+			registrations := filepath.Join(root, "bootstrap", "providers.go")
+			if tc.layout == "legacy" {
+				registrations = file
+			}
+			original := strings.Count(read(t, registrations), "&providers.AppServiceProvider{}")
+			for range 2 {
+				if err := host.Sync(false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			assertCount(t, registrations, metadata.Module, "ServiceProvider", 1)
+			if err := host.Uninstall(); err != nil {
+				t.Fatal(err)
+			}
+			assertCount(t, registrations, metadata.Module, "ServiceProvider", 0)
+			// The application's own literals (including any in helper functions)
+			// are untouched: the count after uninstall equals the original.
+			assertCount(t, registrations, hostModule+"/app/providers", "AppServiceProvider", original)
+			if strings.Contains(read(t, registrations), quoted) {
+				t.Fatal("uninstall left the package import behind")
+			}
+		})
+	}
+}
+
+// Published providers can embed the package provider in several ways. Only a
+// direct embedding of the package's ServiceProvider carries its configuration.
+func TestPublishedProviderEmbeddingVariants(t *testing.T) {
+	quoted := strconv.Quote(metadata.Module)
+	for _, tc := range []struct{ name, source string }{
+		{"named field instead of embedding", "package providers\nimport extension " + quoted + "\ntype " + metadata.Provider + " struct{ inner extension.ServiceProvider }\n"},
+		{"embeds an unrelated type", "package providers\nimport \"sync\"\ntype " + metadata.Provider + " struct{ sync.Mutex }\n"},
+		{"defined from another type", "package providers\nimport extension " + quoted + "\ntype " + metadata.Provider + " extension.ServiceProvider\n"},
+		{"other declarations first", "package providers\nconst Version = 1\ntype Other struct{}\ntype " + metadata.Provider + " struct{}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			host, root := fixture(t, "modern")
+			write(t, host.ProviderFile, tc.source)
+			if err := host.Sync(false); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(root, "bootstrap", "providers.go")
+			assertCount(t, file, hostModule+"/app/providers", metadata.Provider, 1)
+			assertCount(t, file, metadata.Module, "ServiceProvider", 0)
+			if read(t, host.ProviderFile) != tc.source {
+				t.Fatal("setup modified the application's published provider")
+			}
+		})
+	}
+}

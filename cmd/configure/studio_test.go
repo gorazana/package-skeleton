@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -212,3 +213,49 @@ func TestStudioEndOfInputAndOutputFailuresStopSafely(t *testing.T) {
 type brokenOutput struct{}
 
 func (brokenOutput) Write([]byte) (int, error) { return 0, os.ErrClosed }
+
+// exportTemplate copies the tracked template files into a folder with the
+// given name, as `git clone ... <name>` would.
+func exportTemplate(t *testing.T, name string) string {
+	t.Helper()
+	for _, tool := range []string{"git", "bash", "tar", "xargs"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is required to export the template: %v", tool, err)
+		}
+	}
+	target := filepath.Join(tempDir(t), name)
+	if err := os.Mkdir(target, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	export := exec.Command("bash", "-c", `git ls-files -z | xargs -0 tar -cf - | tar -xf - -C "$0"`, target)
+	export.Dir = repositoryRoot(t)
+	if out, err := export.CombinedOutput(); err != nil {
+		t.Fatalf("export template: %v\n%s", err, out)
+	}
+	return target
+}
+
+// The user's documented flow: git clone ... my-package && go run ./cmd/configure.
+// Suggestions follow the folder name; an unrenamed clone suggests "example".
+func TestStudioSuggestsNamesFromTheClonedFolder(t *testing.T) {
+	for folder, want := range map[string][]string{
+		"my-package":       {"Package name [my-package]", "Go package name [my_package]", "github.com/gorazana/my-package"},
+		"package-skeleton": {"Package name [example]", "Go package name [example]", "github.com/gorazana/example"},
+	} {
+		t.Run(folder, func(t *testing.T) {
+			source := exportTemplate(t, folder)
+			t.Setenv("CI", "")
+			t.Chdir(source)
+			var stdout, stderr bytes.Buffer
+			input := lines("", "", "", "", "", "", "", "", "", "", "", "", "", "3")
+			if code := runWithInput([]string{"--ui=plain", "--dry-run"}, source, strings.NewReader(input), &stdout, &stderr); code != 0 {
+				t.Fatalf("exit %d: %s\n%s", code, stderr.String(), stdout.String())
+			}
+			for _, text := range want {
+				if !strings.Contains(stdout.String(), text) {
+					t.Errorf("missing %q", text)
+				}
+			}
+		})
+	}
+}
