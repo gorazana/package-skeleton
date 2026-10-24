@@ -116,6 +116,7 @@ func Generate(source string, options Options) (Result, error) {
 		published = append([]string{},options.PublishGroups...)
 		if profile.Family==FamilyLibrary && len(published)>0 { return Result{}, errors.New("embedded libraries cannot publish Goravel resources") }
 	}
+	if profile.Family == FamilyLibrary { published = []string{} }
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
 	}
