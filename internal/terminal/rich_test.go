@@ -101,10 +101,13 @@ func TestRichConfirmAndCancellation(t *testing.T) {
 		t.Fatalf("confirm typed no: %v %v", ok, err)
 	}
 	for name, run := range map[string]func(*UI) error{
-		"input":  func(ui *UI) error { _, err := ui.Input(richContext(t), "Name", "", nil); return err },
-		"select": func(ui *UI) error { _, err := ui.Select(richContext(t), "Pick", []Option{{"A", "a"}}, ""); return err },
+		"input": func(ui *UI) error { _, err := ui.Input(richContext(t), "Name", "", nil); return err },
+		"select": func(ui *UI) error {
+			_, err := ui.Select(richContext(t), "Pick", []Option{{Label: "A", Value: "a"}}, "")
+			return err
+		},
 		"multi": func(ui *UI) error {
-			_, err := ui.MultiSelect(richContext(t), "Pick", []Option{{"A", "a"}}, nil)
+			_, err := ui.MultiSelect(richContext(t), "Pick", []Option{{Label: "A", Value: "a"}}, nil)
 			return err
 		},
 		"confirm": func(ui *UI) error { _, err := ui.Confirm(richContext(t), "Apply?", true); return err },
@@ -160,23 +163,23 @@ func TestSelectionArgumentsAreValidatedBeforeRendering(t *testing.T) {
 		if _, err := ui.Select(ctx, "Pick", nil, ""); err == nil {
 			t.Errorf("%s: empty select accepted", mode)
 		}
-		if _, err := ui.Select(ctx, "Pick", []Option{{"A", "a"}, {"B", "a"}}, ""); err == nil {
+		if _, err := ui.Select(ctx, "Pick", []Option{{Label: "A", Value: "a"}, {Label: "B", Value: "a"}}, ""); err == nil {
 			t.Errorf("%s: duplicate values accepted", mode)
 		}
-		if _, err := ui.Select(ctx, "Pick", []Option{{"A", ""}}, ""); err == nil {
+		if _, err := ui.Select(ctx, "Pick", []Option{{Label: "A", Value: ""}}, ""); err == nil {
 			t.Errorf("%s: empty value accepted", mode)
 		}
-		if _, err := ui.Select(ctx, "Pick", []Option{{"A", "a"}}, "missing"); err == nil {
+		if _, err := ui.Select(ctx, "Pick", []Option{{Label: "A", Value: "a"}}, "missing"); err == nil {
 			t.Errorf("%s: unknown default accepted", mode)
 		}
 		if _, err := ui.MultiSelect(ctx, "Pick", nil, nil); err == nil {
 			t.Errorf("%s: empty checkbox list accepted", mode)
 		}
-		if _, err := ui.MultiSelect(ctx, "Pick", []Option{{"A", "a"}}, []string{"missing"}); err == nil {
+		if _, err := ui.MultiSelect(ctx, "Pick", []Option{{Label: "A", Value: "a"}}, []string{"missing"}); err == nil {
 			t.Errorf("%s: unknown checkbox default accepted", mode)
 		}
 		for _, reserved := range []string{"none", "all"} {
-			if _, err := ui.MultiSelect(ctx, "Pick", []Option{{"A", reserved}}, nil); err == nil {
+			if _, err := ui.MultiSelect(ctx, "Pick", []Option{{Label: "A", Value: reserved}}, nil); err == nil {
 				t.Errorf("%s: reserved checkbox value %q accepted", mode, reserved)
 			}
 		}
@@ -202,5 +205,27 @@ func TestThemeKeepsStateVisibleWithoutColour(t *testing.T) {
 	}
 	if Theme(true) == Theme(true) {
 		t.Fatal("theme must be a fresh per-session value")
+	}
+}
+
+func TestRichHintsAndHelpDoNotChangeAnswers(t *testing.T) {
+	options := []Option{{Label: "Library", Value: "library", Help: "Reusable Go code."}, {Label: "Tool", Value: "tool", Help: "Commands for developers."}}
+	ui, _ := richUI(keyDown+keyEnter, false)
+	value, err := ui.WithHint("What kind of package?").Select(richContext(t), "Type", options, "")
+	if err != nil || value != "tool" {
+		t.Fatalf("select with help: %q %v", value, err)
+	}
+	ui, _ = richUI(keySpace+keyEnter, false)
+	values, err := ui.WithHint("Tick what you need.").MultiSelect(richContext(t), "Examples", options, nil)
+	if err != nil || strings.Join(values, ",") != "library" {
+		t.Fatalf("multiselect with help: %v %v", values, err)
+	}
+	ui, _ = richUI(keyEnter, false)
+	if v, err := ui.WithHint("Keep the suggestion.").Input(richContext(t), "Name", "media", nil); err != nil || v != "media" {
+		t.Fatalf("input with hint: %q %v", v, err)
+	}
+	ui, _ = richUI(keyEnter, false)
+	if v, err := ui.WithHint("Choose No if unsure.").Confirm(richContext(t), "Allow?", false); err != nil || v {
+		t.Fatalf("confirm with hint: %v %v", v, err)
 	}
 }

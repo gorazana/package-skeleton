@@ -43,7 +43,7 @@ func TestPlainSelectAndCheckboxErrorsAreCorrectable(t *testing.T) {
 	if err != nil || len(values) != 0 {
 		t.Fatalf("none: %v %v", values, err)
 	}
-	if !strings.Contains(output.String(), "Choose") {
+	if !strings.Contains(output.String(), "Please type one of the numbers shown") {
 		t.Fatalf("missing corrective help: %s", output.String())
 	}
 }
@@ -183,7 +183,7 @@ func TestPlainPromptsRetryUntilValid(t *testing.T) {
 		t.Fatalf("invalid then valid checkbox: %v %v", values, err)
 	}
 	text := output.String()
-	for _, want := range []string{"try again", "Please answer yes or no", "[x] 2. Two (two)", "[ ] 1. One (one)", "Pick [two]", "Pick [none]", "Choose only listed"} {
+	for _, want := range []string{"try again", "Please type y for yes", "[x] 2. Two (two)", "[ ] 1. One (one)", "Pick [two]", "Pick [none]", "not one of the listed choices"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in %q", want, text)
 		}
@@ -257,10 +257,10 @@ func TestPlainPromptOutputFailuresAreReturned(t *testing.T) {
 		help string
 		call func(*UI) error
 	}{
-		{"Choose an option", func(ui *UI) error { _, err := ui.Select(ctx, "Pick", options, ""); return err }},
-		{"Choose comma-separated", func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err }},
-		{"Choose only listed", func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err }},
-		{"Please answer", func(ui *UI) error { _, err := ui.Confirm(ctx, "Apply?", false); return err }},
+		{"Please type one of the numbers", func(ui *UI) error { _, err := ui.Select(ctx, "Pick", options, ""); return err }},
+		{"separated by commas", func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err }},
+		{"not one of the listed choices", func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err }},
+		{"Please type y for yes", func(ui *UI) error { _, err := ui.Confirm(ctx, "Apply?", false); return err }},
 		{"rejected", func(ui *UI) error {
 			_, err := ui.Input(ctx, "Name", "", func(string) error { return errors.New("rejected") })
 			return err
@@ -287,4 +287,85 @@ func (f failOn) Write(data []byte) (int, error) {
 		return 0, errors.New("closed output")
 	}
 	return len(data), nil
+}
+
+func TestHintsAndChoiceHelpExplainQuestionsInPlainMode(t *testing.T) {
+	var output bytes.Buffer
+	ui := New(strings.NewReader("\n\n\n\n\n"), &output, Policy{Mode: Plain})
+	ctx := context.Background()
+	options := []Option{{Label: "Library", Value: "library", Help: "Reusable Go code for any project."}, {Label: "Tool", Value: "tool"}}
+	if _, err := ui.WithHint("What kind of package is this?").Select(ctx, "Package type", options, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ui.WithHint("Tick what you need.").MultiSelect(ctx, "Examples", options, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ui.WithHint("Leave blank to keep it.").Input(ctx, "Name", "x", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ui.WithHint("Choose No if unsure.").Confirm(ctx, "Allow it?", false); err != nil {
+		t.Fatal(err)
+	}
+	text := output.String()
+	for _, want := range []string{"\nWhat kind of package is this?\n", "  1. Library (library)\n     Reusable Go code for any project.\n", "  [ ] 1. Library (library)\n         Reusable Go code", "\nTick what you need.\n", "\nLeave blank to keep it.\n", "\nChoose No if unsure.\n"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %q", want, text)
+		}
+	}
+	// The hint belongs only to the question it was attached to.
+	output.Reset()
+	if _, err := ui.Input(ctx, "Other", "y", nil); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(output.String(), "Choose No") {
+		t.Fatal("a hint leaked into a later question")
+	}
+	for name, call := range map[string]func(*UI) error{
+		"select":  func(ui *UI) error { _, err := ui.Select(ctx, "P", options, ""); return err },
+		"multi":   func(ui *UI) error { _, err := ui.MultiSelect(ctx, "P", options, nil); return err },
+		"input":   func(ui *UI) error { _, err := ui.Input(ctx, "P", "", nil); return err },
+		"confirm": func(ui *UI) error { _, err := ui.Confirm(ctx, "P", false); return err },
+		"help":    func(ui *UI) error { _, err := ui.Select(ctx, "P", options, ""); return err },
+	} {
+		failing := "explained"
+		if name == "help" {
+			failing = "Reusable Go code"
+		}
+		ui := New(strings.NewReader("\n"), failOn{failing}, Policy{Mode: Plain}).WithHint("explained")
+		if err := call(ui); err == nil {
+			t.Errorf("%s: hint output failure hidden", name)
+		}
+	}
+}
+
+func TestBannerSeparatesTheStudioFromEarlierTerminalOutput(t *testing.T) {
+	for _, mode := range []Mode{Plain, Rich} {
+		var output bytes.Buffer
+		ui := New(strings.NewReader(""), &output, Policy{Mode: mode})
+		if err := ui.Banner("GORAZANA · Package studio", "Nothing is written until you confirm."); err != nil {
+			t.Fatal(err)
+		}
+		text := output.String()
+		if !strings.HasPrefix(text, "\n") || !strings.HasSuffix(text, "\n\n") || !strings.Contains(text, "Nothing is written until you confirm.") {
+			t.Fatalf("%s banner: %q", mode, text)
+		}
+		if hasRule := strings.Contains(text, "────"); hasRule != (mode == Rich) {
+			// Decorative rules are noise for screen readers in plain mode.
+			t.Fatalf("%s banner rule=%v", mode, hasRule)
+		}
+	}
+	if err := New(strings.NewReader(""), brokenWriter{}, Policy{Mode: Plain}).Banner("x"); err == nil {
+		t.Fatal("banner output failure hidden")
+	}
+}
+
+func TestMultiLineHintsKeepLineBreaksButEscapeControls(t *testing.T) {
+	var output bytes.Buffer
+	ui := New(strings.NewReader("\n"), &output, Policy{Mode: Plain}).WithHint("Step 1.\nExplain\x1b[2J.")
+	if _, err := ui.Input(context.Background(), "Name", "x", nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(output.String(), "\nStep 1.\n") || strings.Contains(output.String(), "\x1b[2J") {
+		t.Fatalf("hint rendering: %q", output.String())
+	}
 }

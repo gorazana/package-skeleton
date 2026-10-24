@@ -89,16 +89,24 @@ func (c *Publish) Handle(ctx console.Context) error {
 	}
 	ui := terminal.New(input, output, policy)
 	if interactive {
-		if err := ui.Line(strings.ToUpper(metadata.Name) + "  /  Application setup"); err != nil {
+		if err := ui.Banner(strings.ToUpper(metadata.Name)+" · Copy package files into your app",
+			"Copied files belong to your app: edit them freely; package updates never overwrite your edits.",
+			"You will see exactly what changes before anything is written."); err != nil {
 			return err
+		}
+		help := map[string]string{
+			"config":     "settings you can change, such as names, limits and switches",
+			"provider":   "advanced: change how the package starts up",
+			"stubs":      "text templates the package uses for its messages",
+			"migrations": "database table definitions (copied only; never run)",
 		}
 		choices := []terminal.Option{}
 		for _, group := range []string{"config", "provider", "stubs", "migrations"} {
 			if metadata.CanPublish(group) {
-				choices = append(choices, terminal.Option{Label: group, Value: group})
+				choices = append(choices, terminal.Option{Label: group, Value: group, Help: help[group]})
 			}
 		}
-		tags, err = ui.MultiSelect(ctx, "Choose resources to publish", choices, tags)
+		tags, err = ui.WithHint("Tick the files you want to customise. If unsure, start with config.").MultiSelect(ctx, "Which files should be copied?", choices, tags)
 		if errors.Is(err, terminal.ErrCancelled) {
 			ctx.Comment("Cancelled. No files changed.")
 			return nil
@@ -121,15 +129,15 @@ func (c *Publish) Handle(ctx console.Context) error {
 		for _, decision := range plan.Decisions {
 			rows = append(rows, terminal.Row{Label: string(decision.Action), Value: decision.Resource.Target})
 		}
-		rows = append(rows, terminal.Row{Label: "Database migrations", Value: "No database statements will be executed."})
+		rows = append(rows, terminal.Row{Label: "Database", Value: "No database statements will be executed."})
 		if options.Force {
 			rows = append(rows, terminal.Row{Label: "WARNING", Value: "Explicit --force may replace selected application edits."})
 		}
-		if err := ui.Summary("Validated publication plan", rows); err != nil {
+		if err := ui.Summary("What will happen (create = new file, preserve = your file is kept)", rows); err != nil {
 			return err
 		}
 		if !ctx.OptionBool("dry-run") {
-			confirmed, err := ui.Confirm(ctx, "Apply this publication plan?", false)
+			confirmed, err := ui.Confirm(ctx, "Copy these files now?", false)
 			if errors.Is(err, terminal.ErrCancelled) {
 				ctx.Comment("Cancelled. No files changed.")
 				return nil
@@ -161,7 +169,7 @@ func (c *Publish) Handle(ctx console.Context) error {
 		}
 		ctx.Success("Publication preview complete. No application files changed.")
 	} else {
-		ctx.Success("Resources and registrations committed. Rebuild the application to load Go changes. No migrations were executed.")
+		ctx.Success("Files copied and the package registered. Rebuild your app (go build) to load Go changes. No migrations were executed.")
 	}
 	return nil
 }

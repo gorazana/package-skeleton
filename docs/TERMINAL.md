@@ -12,7 +12,32 @@ No colour or terminal state is set globally. Output is written to the command's 
 
 ## Author studio
 
-Identity → public metadata → family → delivery → optional components → native contracts → permitted publication groups → migration registration → source ownership → destination → validated preview → cancel/edit/apply.
+The studio opens with a separated banner so it is not confused with earlier terminal output (for example `git clone` progress). It then asks four steps, each question carrying a one-line, plain-language explanation and, where useful, a "choose X if unsure" default:
+
+1. **Name your package** — GitHub account/organization and package name (together they form the import path; nothing is created on GitHub).
+2. **Describe it** — Go package name, one-line description, author.
+3. **Choose what you are building** — the package type, how apps install it, which example code to include, which Goravel services it uses, which files apps may copy and customise, the example database table, and whether apps may take over the code.
+4. **Where it is created** — this folder (in place) or a new folder.
+
+A summary ("Please check your choices") follows; nothing is written until **Create the package** is chosen. The default choice is **Cancel and exit**.
+
+| Package type (value) | What it is for |
+| --- | --- |
+| Goravel package (`framework`, recommended) | Adds a feature to Goravel apps: settings, routes, database tables and commands, plus a test app. |
+| Plain Go library (`library`) | Reusable Go code that works in any Go project; it does not need Goravel. |
+| Web API (`api`) | HTTP endpoints (routes, controllers, input validation); no database example. |
+| Business module (`domain`) | A complete feature such as billing or inventory: services, routes and database tables. |
+| Admin panel backend (`admin`) | Like a business module, with a place reserved for admin screens added later. |
+| Service connector (`adapter`) | Connects Goravel to an outside service; starts with no examples. |
+| Developer tool (`tool`) | Artisan console commands for developers; no routes or database. |
+
+| Installation style (value) | Meaning |
+| --- | --- |
+| Go dependency, apps may copy chosen files (`hybrid`, recommended) | Installed and updated with `go get`; apps may copy files such as settings to customise them. |
+| Go dependency only (`embedded`) | Installed and updated with `go get`; nothing is copied into the app. |
+| Copy all the code into each app (`application-owned`) | Installing gives the app its own editable copy; updates are then the app's responsibility. |
+
+In rich mode each choice's explanation is shown beside it (`Name — explanation`); in plain mode it is printed on the line below. The flag values (`--family`, `--delivery`, `--components`, `--publish`, `--native`) are unchanged.
 
 For backwards compatibility, redirected legacy wizard transcripts keep their existing questions in auto mode. Use explicit `--ui=plain` for the full newer wizard, or `--yes` and flags for scripts. A noninteractive configure command emits JSON only; diagnostics go to stderr.
 

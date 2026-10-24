@@ -53,7 +53,7 @@ func runWizard(ctx context.Context, source string, options scaffold.Options, ide
 		identityInput: identity, options: options,
 		packageDerived: options.Package == "", outputDerived: options.Output == "",
 	}
-	if _, err := fmt.Fprintln(stdout, emphasize("Configure a Goravel package", "1;36", colors)+"\nPress Enter to accept a suggestion, or type :cancel to stop.\n"); err != nil {
+	if _, err := fmt.Fprintln(stdout, "\n"+emphasize("Configure a Goravel package", "1;36", colors)+"\nAnswer each question. Press Enter to keep the suggestion in [brackets], or type :cancel to stop.\nNothing is written until you confirm the summary.\n"); err != nil {
 		return err
 	}
 	for {

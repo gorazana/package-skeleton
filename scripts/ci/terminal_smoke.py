@@ -113,11 +113,12 @@ class Session:
 def run(binary, output, no_color, complete):
     session=Session([str(binary),'--ui=rich','--owner','gorazana','--name','terminal-smoke','--package','smoke','--output',str(output)],no_color)
     try:
-        session.expect('01 / Package identity')
+        session.expect('GORAZANA · Package studio')
+        session.expect('Name your package')
         session.send(b'\r'); session.send(b'\r')
-        session.expect('02 / Public contract')
+        session.expect('Describe it')
         for _ in range(3):session.send(b'\r')
-        session.expect('Package family')
+        session.expect('What kind of package is this?')
         if not complete:
             # Resize while a select is visible; cancellation must still restore
             # the terminal and never write a package.
@@ -127,10 +128,10 @@ def run(binary, output, no_color, complete):
             session.finish((0,130))
         else:
             session.send(b'\r')
-            session.expect('Default installation and ownership');session.send(b'\r')
-            session.expect('Optional business examples')
+            session.expect('How should apps install it?');session.send(b'\r')
+            session.expect('Which example code should be included?')
             session.send(b' ');session.send(b'\x1b[B');session.send(b' ');session.send(b'\r')
-            session.expect('Native Goravel services used by this package')
+            session.expect('Which Goravel services will your package use?')
             # Locate native services by name, not their position in Goravel's
             # extensible registry. Also exercise the actual search UI.
             for name in (b'config', b'log'):
@@ -140,12 +141,12 @@ def run(binary, output, no_color, complete):
                 session.send(b' ')      # Toggle the matching checkbox.
                 session.send(b'\x1b')  # Clear the filter, retaining selection.
             session.send(b'\r')
-            session.expect('Resources consumers may publish and own');session.send(b'\r')
-            session.expect('Allow consumers to adopt the complete source');session.send(b'\r')
-            session.expect('Where should the generated package live?');session.send(b'\r')
-            session.expect('New package folder');session.send(b'\r')
-            session.expect('Validated package plan')
-            session.expect('Review this plan');session.send(b'\r')
+            session.expect('Which files may apps copy and customise?');session.send(b'\r')
+            session.expect('Allow apps to take over the full source code later?');session.send(b'\r')
+            session.expect('Where should your package be created?');session.send(b'\r')
+            session.expect('Folder for the new package');session.send(b'\r')
+            session.expect('Please check your choices')
+            session.expect('Ready?');session.send(b'\r')
             session.finish()
             assert 'config, log' in session.clean(), 'Checkbox selections were not retained in the preview'
             assert '[x]' in session.clean(), 'The rich form did not render selected checkboxes'

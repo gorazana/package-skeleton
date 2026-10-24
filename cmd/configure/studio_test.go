@@ -45,23 +45,38 @@ func TestStudioFrameworkPreviewWithDefaults(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, errOut, out)
 	}
+	if !strings.HasPrefix(out, "\nGORAZANA · Package studio\n") {
+		t.Fatalf("the studio must start on a separated block: %q", out[:min(len(out), 80)])
+	}
 	for _, want := range []string{
-		"GORAZANA  /  Package studio",
-		"GitHub account or organization [gorazana]",
-		"Repository name [example]",
-		"Package family [framework]",
-		"Default installation and ownership [hybrid]",
-		"Optional business examples [commands,database,http]",
-		"Native Goravel services used by this package [none]",
-		"Resources consumers may publish and own [config,provider,stubs,migrations]",
-		"Register example migrations by default? (does not execute them) (y/n) [n]",
-		"Allow consumers to adopt the complete source into a local module? (y/n) [n]",
-		"Where should the generated package live? [in-place]",
-		"Validated package plan",
+		"You will see a summary before anything is written.",
+		"Step 1 of 4 · Name your package.",
+		"Step 2 of 4 · Describe it.",
+		"This becomes part of the import path github.com/<account>/<name>. Nothing is created on GitHub.",
+		"Your GitHub account or organization [gorazana]",
+		"Package name [example]",
+		"Go package name [example]",
+		"Step 3 of 4 · Choose what you are building.",
+		"1. Goravel package (recommended) (framework)",
+		"Adds a feature to Goravel apps: settings, routes, database tables and commands, plus a test app.",
+		"2. Plain Go library (library)",
+		"Reusable Go code that works in any Go project; it does not need Goravel.",
+		"What kind of package is this? [framework]",
+		"How should apps install it? [hybrid]",
+		"Which example code should be included? [commands,database,http]",
+		"Which Goravel services will your package use? [none]",
+		"If unsure, tick nothing",
+		"Which files may apps copy and customise? [config,provider,stubs,migrations]",
+		"Switch on the example database table by default? (y/n) [n]",
+		"Choose No if unsure.",
+		"Allow apps to take over the full source code later? (y/n) [n]",
+		"Where should your package be created? [in-place]",
+		"Please check your choices",
 		"github.com/gorazana/example",
-		"in-place; existing Git history preserved",
-		"Finish preview — no files will be written",
-		"Preview complete. No files changed.",
+		"(this folder; Git history kept)",
+		"none — setup never runs migrations",
+		"Finish the preview (nothing is written)",
+		"Preview finished. No files were changed.",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("transcript missing %q", want)
@@ -79,10 +94,10 @@ func TestStudioCreatesAnEmbeddedLibraryCopyAfterConfirmation(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, errOut, out)
 	}
-	if !strings.Contains(out, "A plain Go library is created in a new folder") || !strings.Contains(out, "Package created") {
+	if !strings.Contains(out, "A plain Go library is created in a new folder") || !strings.Contains(out, "Your package is ready") || !strings.Contains(out, "run make test") {
 		t.Fatalf("transcript: %s", out)
 	}
-	if strings.Contains(out, "Default installation and ownership") || strings.Contains(out, "Where should the generated package live") {
+	if strings.Contains(out, "How should apps install it?") || strings.Contains(out, "Where should your package be created?") {
 		t.Fatal("library flow asked framework-only questions")
 	}
 	module, err := os.ReadFile(filepath.Join(output, "go.mod"))
@@ -105,21 +120,21 @@ func TestStudioProfileBranchesAskOnlyRelevantQuestions(t *testing.T) {
 			// Embedded delivery publishes nothing; no database means no migration question.
 			name:     "embedded tool without database",
 			answers:  []string{"", "", "", "", "", "tool", "embedded", "commands", "log,cache", "", "copy", "", "3"},
-			absent:   []string{"Resources consumers may publish", "Register example migrations"},
-			expected: []string{"Optional business examples [commands]", "tool / embedded", "Host services cache, log", "Write mode new folder"},
+			absent:   []string{"Which files may apps copy", "example database table"},
+			expected: []string{"Which example code should be included? [commands]", "Package type Developer tool (tool)", "Installed as Go dependency only (embedded)", "Goravel services used cache, log", "(new folder)"},
 		},
 		{
 			// Application-owned delivery implies ownership, so that question is skipped.
 			name:     "application-owned api",
 			answers:  []string{"", "", "", "", "", "api", "application-owned", "http", "", "config", "", "3"},
-			absent:   []string{"Allow consumers to adopt", "Register example migrations"},
-			expected: []string{"Resources consumers may publish and own [config,provider,stubs]", "api / application-owned", "Complete source ownership true"},
+			absent:   []string{"Allow apps to take over", "example database table"},
+			expected: []string{"Which files may apps copy and customise? [config,provider,stubs]", "Package type Web API (api)", "Copy all the code into each app (application-owned)", "Apps may take over code yes"},
 		},
 		{
 			name:     "adapter with no components",
 			answers:  []string{"", "", "", "", "", "adapter", "", "none", "", "none", "y", "", "3"},
-			absent:   []string{"Register example migrations"},
-			expected: []string{"Optional business examples [none]", "Complete source ownership true"},
+			absent:   []string{"example database table"},
+			expected: []string{"Which example code should be included? [none]", "Example code none", "Apps may take over code yes"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -151,10 +166,10 @@ func TestStudioInvalidPlansAreEditableOrCancellable(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, errOut, out)
 	}
-	if !strings.Contains(out, "Cannot apply this configuration: package \"main\" is reserved") || !strings.Contains(out, "Edit your choices? (y/n) [y]") {
+	if !strings.Contains(out, "These answers cannot be used together: package \"main\" is reserved") || !strings.Contains(out, "Go back and change your answers? (y/n) [y]") {
 		t.Fatalf("invalid plan was not explained: %s", out)
 	}
-	if strings.Count(out, "Validated package plan") != 2 || !strings.Contains(out, "interaction cancelled") {
+	if strings.Count(out, "Please check your choices") != 2 || !strings.Contains(out, "interaction cancelled") {
 		t.Fatalf("edit then cancel: %s", out)
 	}
 	code, out, _ = studio(t, []string{"--dry-run"}, lines(append(invalid, "n")...))
@@ -168,7 +183,7 @@ func TestStudioCustomModuleIsValidated(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d: %s\n%s", code, errOut, out)
 	}
-	if !strings.Contains(out, "enter a complete Go module path") || !strings.Contains(out, "Go package identifier [parcel]") || strings.Contains(out, "GitHub account") {
+	if !strings.Contains(out, "enter a complete Go module path") || !strings.Contains(out, "Go package name [parcel]") || strings.Contains(out, "GitHub account") {
 		t.Fatalf("module validation: %s", out)
 	}
 }
