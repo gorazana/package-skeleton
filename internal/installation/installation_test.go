@@ -15,8 +15,8 @@ import (
 	"github.com/goravel/framework/packages"
 	"github.com/goravel/framework/support"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/installation"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/installation"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 const hostModule = "example.com/host"
