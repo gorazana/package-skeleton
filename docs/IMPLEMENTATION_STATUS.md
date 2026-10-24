@@ -4,7 +4,7 @@ Plans: initial native package implementation and [package experience revision](s
 
 ## Decisions
 
-- 2026-10-21: Canonical module is github.com/elcomware/goravel-package-skeleton.
+- 2026-10-21: Canonical module is github.com/gorazana/package-skeleton.
 - 2026-10-21: Native Goravel integration and published application overrides are core requirements.
 - 2026-10-21: A minimal real Goravel workbench is included as a nested consuming module, with native HTTP/SQLite verification and a local replace directive.
 - 2026-10-21: NewApplication and container callbacks in Goravel use process-global state; full integration tests use fresh processes rather than claiming in-process isolation.
