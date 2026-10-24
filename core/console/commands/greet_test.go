@@ -33,3 +33,19 @@ func TestGreetUsesResolvedServiceAndPropagatesResolutionFailure(t *testing.T) {
 		t.Fatalf("resolution error lost: %v", err)
 	}
 }
+
+type failingGreeter struct{ err error }
+
+func (f failingGreeter) Greet(string) (string, error) { return "", f.err }
+
+func TestGreetReturnsServiceErrorsWithoutPrinting(t *testing.T) {
+	want := contracts.ErrDisabled
+	c := &greetContext{name: "Ada"}
+	cmd := NewGreet("custom:greet", func() (contracts.Service, error) { return failingGreeter{want}, nil })
+	if err := cmd.Handle(c); !errors.Is(err, want) || c.output != "" {
+		t.Fatalf("service error: %v, output %q", err, c.output)
+	}
+	if cmd.Signature() != "custom:greet" || cmd.Description() == "" || len(cmd.Extend().Flags) != 0 {
+		t.Fatalf("command metadata: %q %q %#v", cmd.Signature(), cmd.Description(), cmd.Extend())
+	}
+}

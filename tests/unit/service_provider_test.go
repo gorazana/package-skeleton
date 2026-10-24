@@ -3,9 +3,11 @@ package unit_test
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/goravel/framework/contracts/config"
+	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/package-skeleton/contracts"
 
@@ -82,5 +84,37 @@ func TestResolveRejectsTypedNilService(t *testing.T) {
 	app := &providerApp{value: missing}
 	if service, err := packageapi.Resolve(app); err == nil {
 		t.Fatalf("typed nil container result accepted as a service: %T", service)
+	}
+}
+
+// The root type must forward every lifecycle hook to the core implementation,
+// keeping the package identity while sharing behaviour.
+type bootingApp struct {
+	providerApp
+	groups   []string
+	commands []console.Command
+}
+
+func (a *bootingApp) Publishes(_ string, _ map[string]string, groups ...string) {
+	a.groups = append(a.groups, groups...)
+}
+func (a *bootingApp) Commands(commands []console.Command) { a.commands = append(a.commands, commands...) }
+func (a *bootingApp) MakeArtisan() console.Artisan        { return nil }
+
+func TestRootProviderForwardsRelationshipAndBoot(t *testing.T) {
+	provider := &packageapi.ServiceProvider{}
+	relationship := provider.Relationship()
+	if len(relationship.Bindings) != 1 || relationship.Bindings[0] != packageapi.Binding {
+		t.Fatalf("relationship %#v", relationship)
+	}
+	app := &bootingApp{providerApp: providerApp{configuration: testConfig(t, map[string]any{}), base: t.TempDir()}}
+	provider.Boot(app)
+	if len(app.commands) == 0 {
+		t.Fatal("boot did not register the package commands")
+	}
+	for _, group := range app.groups {
+		if !strings.HasPrefix(group, "skeleton-") {
+			t.Fatalf("publication group %q is not package-qualified", group)
+		}
 	}
 }

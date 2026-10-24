@@ -4,10 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/goravel/framework/contracts/http"
 	contractsroute "github.com/goravel/framework/contracts/route"
 	frameworkroute "github.com/goravel/framework/route"
 
 	packageconfig "github.com/gorazana/package-skeleton/config"
+	packagemiddleware "github.com/gorazana/package-skeleton/core/http/middleware"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func TestDisabledRoutesDoNotRequireHTTPFacilities(t *testing.T) {
@@ -34,5 +37,67 @@ func TestEnabledRoutesReportMissingNativeRouterOrDriver(t *testing.T) {
 				t.Fatalf("missing HTTP facility did not produce an actionable configuration error: %v", err)
 			}
 		})
+	}
+}
+
+// recorder is a minimal native Router double: the real Gin router runs in the
+// workbench consumer; this pins the declared path, name and middleware order.
+type recorder struct {
+	contractsroute.Router
+	prefix     string
+	middleware []http.Middleware
+	path       string
+	name       string
+	handler    http.HandlerFunc
+}
+
+func (r *recorder) Prefix(path string) contractsroute.Router { r.prefix = path; return r }
+func (r *recorder) Middleware(values ...http.Middleware) contractsroute.Router {
+	r.middleware = append(r.middleware, values...)
+	return r
+}
+func (r *recorder) Group(handler contractsroute.GroupFunc) { handler(r) }
+func (r *recorder) Get(path string, handler http.HandlerFunc) contractsroute.Action {
+	r.path, r.handler = path, handler
+	return action{r}
+}
+
+type action struct{ r *recorder }
+
+func (a action) Name(name string) contractsroute.Action { a.r.name = name; return a }
+func (a action) WithoutMiddleware(...http.Middleware) contractsroute.Action {
+	return a
+}
+
+type hostMiddleware struct{ http.Middleware }
+
+func TestEnabledRouteRegistersGateBeforeHostMiddleware(t *testing.T) {
+	options := packageconfig.DefaultOptions()
+	options.RoutesEnabled = true
+	options.RoutePrefix = "api/greetings"
+	host := hostMiddleware{}
+	options.RouteMiddleware = []http.Middleware{host}
+	router := &recorder{}
+	if err := Register(router, options); err != nil {
+		t.Fatal(err)
+	}
+	if router.prefix != "api/greetings" || router.path != "/greet" || router.name != metadata.Name+".greet" || router.handler == nil {
+		t.Fatalf("route declaration: %+v", router)
+	}
+	if len(router.middleware) != 2 {
+		t.Fatalf("middleware: %#v", router.middleware)
+	}
+	if _, ok := router.middleware[0].(*packagemiddleware.EnsureEnabled); !ok || router.middleware[1] != host {
+		t.Fatalf("enablement gate must run before host middleware: %#v", router.middleware)
+	}
+}
+
+func TestEnabledRouteValidatesOptionsBeforeTouchingTheRouter(t *testing.T) {
+	options := packageconfig.DefaultOptions()
+	options.RoutesEnabled = true
+	options.RoutePrefix = "../escape"
+	router := &recorder{}
+	if err := Register(router, options); err == nil || router.prefix != "" {
+		t.Fatalf("invalid prefix registered: %v %+v", err, router)
 	}
 }

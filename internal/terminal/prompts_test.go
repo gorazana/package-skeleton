@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
+	"os"
 	"strings"
 	"testing"
 )
@@ -101,4 +103,188 @@ func TestSafeTextEscapesTerminalControlSequences(t *testing.T) {
 	if SafeText("École / media") != "École / media" {
 		t.Fatal("ordinary Unicode changed")
 	}
+}
+
+func TestNewDefaultsToProcessStreams(t *testing.T) {
+	ui := New(nil, nil, Policy{Mode: Plain})
+	if ui.input != os.Stdin || ui.output != os.Stdout || ui.Mode() != Plain {
+		t.Fatalf("unexpected defaults: %#v", ui)
+	}
+}
+
+func TestDetectReadsAutomationAndColourEnvironment(t *testing.T) {
+	cases := []struct {
+		ci      string
+		noColor bool
+		wantCI  bool
+	}{{"", false, false}, {"true", true, true}, {"1", false, true}, {"false", false, false}, {"0", true, false}}
+	for _, tc := range cases {
+		t.Setenv("CI", tc.ci)
+		t.Setenv("TERM", "dumb")
+		if tc.noColor {
+			t.Setenv("NO_COLOR", "")
+		} else {
+			os.Unsetenv("NO_COLOR")
+		}
+		env := Detect(strings.NewReader(""), &bytes.Buffer{}, true)
+		if env.CI != tc.wantCI || env.NoColor != tc.noColor || env.InputTTY || env.OutputTTY || !env.Accessible || env.Term != "dumb" {
+			t.Fatalf("CI=%q NO_COLOR=%v: %+v", tc.ci, tc.noColor, env)
+		}
+	}
+}
+
+func TestSummaryAlignsRowsAndEscapesValues(t *testing.T) {
+	for _, mode := range []Mode{Plain, Rich} {
+		var output bytes.Buffer
+		ui := New(strings.NewReader(""), &output, Policy{Mode: mode})
+		if err := ui.Summary("Plan\x1b[2J", []Row{{Label: "Module", Value: "example.com/a"}, {Label: "Folder", Value: "/tmp/x\ny"}}); err != nil {
+			t.Fatal(err)
+		}
+		text := output.String()
+		if strings.Contains(text, "\x1b[2J") || strings.Contains(text, "/tmp/x\ny") {
+			t.Fatalf("%s: control characters reached the terminal: %q", mode, text)
+		}
+		if !strings.Contains(text, "  Module  example.com/a\n") {
+			t.Fatalf("%s: rows not aligned: %q", mode, text)
+		}
+	}
+	for _, mode := range []Mode{Plain, Rich} {
+		ui := New(strings.NewReader(""), brokenWriter{}, Policy{Mode: mode})
+		if err := ui.Summary("Plan", []Row{{Label: "a", Value: "b"}}); err == nil {
+			t.Fatalf("%s: summary output error hidden", mode)
+		}
+	}
+}
+
+func TestPlainPromptsRetryUntilValid(t *testing.T) {
+	var output bytes.Buffer
+	ui := New(strings.NewReader("bad\ngood\nmaybe\nyes\nall\n9,1\n2\n"), &output, Policy{Mode: Plain})
+	ctx := context.Background()
+	value, err := ui.Input(ctx, "Name", "", func(value string) error {
+		if value == "bad" {
+			return errors.New("try again")
+		}
+		return nil
+	})
+	if err != nil || value != "good" {
+		t.Fatalf("validated input: %q %v", value, err)
+	}
+	ok, err := ui.Confirm(ctx, "Apply?", false)
+	if err != nil || !ok {
+		t.Fatalf("confirm retry: %v %v", ok, err)
+	}
+	options := []Option{{Label: "One", Value: "one"}, {Label: "Two", Value: "two"}}
+	values, err := ui.MultiSelect(ctx, "Pick", options, []string{"two"})
+	if err != nil || strings.Join(values, ",") != "one,two" {
+		t.Fatalf("all: %v %v", values, err)
+	}
+	values, err = ui.MultiSelect(ctx, "Pick", options, nil)
+	if err != nil || strings.Join(values, ",") != "two" {
+		t.Fatalf("invalid then valid checkbox: %v %v", values, err)
+	}
+	text := output.String()
+	for _, want := range []string{"try again", "Please answer yes or no", "[x] 2. Two (two)", "[ ] 1. One (one)", "Pick [two]", "Pick [none]", "Choose only listed"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %q", want, text)
+		}
+	}
+}
+
+// blockingReader reports when a prompt is waiting for input, then blocks like
+// an idle terminal. Cancellation is triggered only after the read began.
+type blockingReader struct {
+	reading chan struct{}
+	release chan struct{}
+}
+
+func newBlockingReader() *blockingReader {
+	return &blockingReader{reading: make(chan struct{}), release: make(chan struct{})}
+}
+func (b *blockingReader) Read([]byte) (int, error) {
+	select {
+	case <-b.reading:
+	default:
+		close(b.reading)
+	}
+	<-b.release
+	return 0, io.EOF
+}
+
+func TestPromptsStopWhenTheContextIsCancelledDuringARead(t *testing.T) {
+	for _, mode := range []Mode{Plain, Rich} {
+		reader := newBlockingReader()
+		ui := New(reader, &bytes.Buffer{}, Policy{Mode: mode})
+		ctx, cancel := context.WithCancel(context.Background())
+		result := make(chan error, 1)
+		go func() { _, err := ui.Input(ctx, "Name", "", nil); result <- err }()
+		<-reader.reading
+		cancel()
+		if err := <-result; !errors.Is(err, context.Canceled) {
+			t.Fatalf("%s: blocked read ignored cancellation: %v", mode, err)
+		}
+		close(reader.release)
+	}
+}
+
+func TestPlainConfirmDefaultsAndRequestDefaults(t *testing.T) {
+	var output bytes.Buffer
+	ui := New(strings.NewReader("\n"), &output, Policy{Mode: Plain})
+	ok, err := ui.Confirm(context.Background(), "Apply?", true)
+	if err != nil || !ok || !strings.Contains(output.String(), "Apply? (y/n) [y]") {
+		t.Fatalf("default yes: %v %v %q", ok, err, output.String())
+	}
+	if policy, err := Resolve("", Environment{}); err != nil || policy.Mode != Plain {
+		t.Fatalf("empty request is auto: %+v %v", policy, err)
+	}
+}
+
+func TestPlainPromptOutputFailuresAreReturned(t *testing.T) {
+	ctx := context.Background()
+	options := []Option{{Label: "One", Value: "one"}}
+	for name, call := range map[string]func(*UI) error{
+		"select":       func(ui *UI) error { _, err := ui.Select(ctx, "Pick", options, ""); return err },
+		"multi":        func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err },
+		"input":        func(ui *UI) error { _, err := ui.Input(ctx, "Name", "", nil); return err },
+		"line":         func(ui *UI) error { return ui.Line("x") },
+		"invalid-pick": func(ui *UI) error { _, err := ui.Select(ctx, "Pick", options, ""); return err },
+	} {
+		if err := call(New(strings.NewReader("x\n"), brokenWriter{}, Policy{Mode: Plain})); err == nil {
+			t.Errorf("%s: output failure hidden", name)
+		}
+	}
+	// Corrective help is also an output write that must not be ignored.
+	for _, tc := range []struct {
+		help string
+		call func(*UI) error
+	}{
+		{"Choose an option", func(ui *UI) error { _, err := ui.Select(ctx, "Pick", options, ""); return err }},
+		{"Choose comma-separated", func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err }},
+		{"Choose only listed", func(ui *UI) error { _, err := ui.MultiSelect(ctx, "Pick", options, nil); return err }},
+		{"Please answer", func(ui *UI) error { _, err := ui.Confirm(ctx, "Apply?", false); return err }},
+		{"rejected", func(ui *UI) error {
+			_, err := ui.Input(ctx, "Name", "", func(string) error { return errors.New("rejected") })
+			return err
+		}},
+	} {
+		ui := New(strings.NewReader("zz\nzz\n"), failOn{tc.help}, Policy{Mode: Plain})
+		if err := tc.call(ui); err == nil || err.Error() != "closed output" {
+			t.Errorf("%s: help output failure hidden: %v", tc.help, err)
+		}
+	}
+	for _, mode := range []Mode{Plain, Rich} {
+		ui := New(strings.NewReader(""), failOn{"Plan"}, Policy{Mode: mode})
+		if err := ui.Summary("Plan", nil); err == nil {
+			t.Errorf("%s: summary title failure hidden", mode)
+		}
+	}
+}
+
+// failOn fails the write that would display the given text.
+type failOn struct{ text string }
+
+func (f failOn) Write(data []byte) (int, error) {
+	if strings.Contains(string(data), f.text) {
+		return 0, errors.New("closed output")
+	}
+	return len(data), nil
 }
