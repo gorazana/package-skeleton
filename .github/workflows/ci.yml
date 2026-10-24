@@ -76,7 +76,7 @@ jobs:
     # After repository transfer, old elcomware repo-scoped runners are not
     # automatically attached. Register a runner to gorazana/package-skeleton
     # with an extra gorazana label, then set ENABLE_SELF_HOSTED_CI=true.
-    if: vars.ENABLE_SELF_HOSTED_CI == 'true'
+    if: vars.ENABLE_SELF_HOSTED_CI == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     name: Gorazana local runner / Go verification
     runs-on: [self-hosted, linux, x64, gorazana]
     timeout-minutes: 60
