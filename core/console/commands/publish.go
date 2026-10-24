@@ -12,8 +12,8 @@ import (
 	"github.com/goravel/framework/contracts/console/command"
 	"github.com/goravel/framework/support/file"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/installation"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/installation"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // Publish uses Goravel's vendor:publish command, then synchronizes Go source
