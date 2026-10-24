@@ -49,6 +49,15 @@ jobs:
             echo 'Use a stable vMAJOR.MINOR.PATCH tag.' >&2; exit 1;
           }
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || exit 1
+          module_path="$(sed -n 's/^module //p' go.mod | head -1)"
+          major="${PACKAGE_VERSION#v}"
+          major="${major%%.*}"
+          if [[ "$major" -ge 2 ]]; then
+            [[ "$module_path" == */v"$major" ]] || { echo 'Go v2+ tags require matching /vN module path.' >&2; exit 1; }
+          elif [[ "$module_path" =~ /v[2-9][0-9]*$ ]]; then
+            echo 'Module has a major suffix incompatible with a v0/v1 release.' >&2
+            exit 1
+          fi
           if git show-ref --tags --verify --quiet "refs/tags/$PACKAGE_VERSION"; then
             echo 'Version tag already exists; refusing modification.' >&2
             exit 1
