@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/gorazana/package-skeleton"
 )
 
 func TestServiceUsesBundledDefaultsAndConfiguredGreeting(t *testing.T) {
