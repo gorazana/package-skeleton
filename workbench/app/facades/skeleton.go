@@ -1,8 +1,8 @@
 package facades
 
 import (
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	packagefacades "github.com/elcomware/goravel-package-skeleton/facades"
+	"github.com/gorazana/package-skeleton/contracts"
+	packagefacades "github.com/gorazana/package-skeleton/facades"
 )
 
 // Skeleton makes the package facade available through the application's own
