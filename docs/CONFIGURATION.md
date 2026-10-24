@@ -59,7 +59,7 @@ Its `Register` method calls the bundled provider, then provides a location to re
 Applications can use the selected implementation through the package facade:
 
 ```go
-import "github.com/elcomware/goravel-package-skeleton/facades"
+import "github.com/gorazana/package-skeleton/facades"
 
 message, err := facades.Skeleton().Greet("Ada")
 ```
