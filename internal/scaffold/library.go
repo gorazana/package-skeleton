@@ -11,6 +11,7 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
  if err != nil { return nil, fmt.Errorf("library license: %w",err) }
  sources := map[string]string{
   "go.mod": "module "+result.Module+"\n\ngo 1.25.0\n",
+  "package.gorazana.json": fmt.Sprintf("{\"schema\":1,\"module\":%q,\"name\":%q,\"family\":\"library\",\"delivery\":\"embedded\",\"capabilities\":[],\"components\":{}}\n",result.Module,result.Package),
   "package.go": "// Package "+result.Package+" "+result.Description+"\npackage "+result.Package+"\n",
   "package_test.go": "package "+result.Package+"\n\nimport \"testing\"\n\nfunc TestPackageCompiles(t *testing.T) {}\n",
   "README.md": "# "+RepositoryName(result.Module)+"\n\n"+result.Description+"\n\nModule: "+result.Module+"\n\nEmbedded Go library: no Goravel dependency or published resources.\n",
