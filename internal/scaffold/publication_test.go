@@ -1,0 +1,29 @@
+package scaffold
+
+import (
+ "bytes"
+ "go/parser"
+ "go/token"
+ "reflect"
+ "testing"
+)
+
+func TestPublicationGroupSelection(t *testing.T){
+ groups,err:=ParsePublicationGroups("stubs, provider,config,provider")
+ if err!=nil {t.Fatal(err)}
+ if !reflect.DeepEqual(groups,[]string{"config","provider","stubs"}){t.Fatalf("unexpected groups %v",groups)}
+ none,err:=ParsePublicationGroups("none")
+ if err!=nil||len(none)!=0{t.Fatalf("none selection: %v %v",none,err)}
+ for _,bad:=range []string{"", "config,,stubs","auth","migrations,invalid"}{
+  if _,err:=ParsePublicationGroups(bad);err==nil{t.Errorf("accepted invalid publish selection %q",bad)}
+ }
+}
+
+func TestPublicationMetadataIsGeneratedPerPackage(t *testing.T){
+ source:=[]byte("package metadata\nconst (\n PublishConfig = true\n PublishProvider = true\n PublishStubs = true\n PublishMigrations = true\n)\n")
+ generated,err:=setPublication(source,[]string{"config","stubs"})
+ if err!=nil{t.Fatal(err)}
+ if !bytes.Contains(generated,[]byte("PublishConfig = true")) || !bytes.Contains(generated,[]byte("PublishMigrations = false")){t.Fatalf("publication flags not rewritten: %s",generated)}
+ if _,err:=parser.ParseFile(token.NewFileSet(),"metadata.go",generated,0);err!=nil{t.Fatal(err)}
+ if _,err:=setPublication([]byte("package metadata\n"),nil);err==nil{t.Fatal("missing flags should fail")}
+}
