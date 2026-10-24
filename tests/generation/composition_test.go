@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 // Goravel identifies providers by their displayed Go type. Two generated
