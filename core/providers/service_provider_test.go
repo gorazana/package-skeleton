@@ -103,8 +103,9 @@ func TestBootStopsOnInvalidConfigurationOrMissingRouter(t *testing.T) {
 		(&SkeletonServiceProvider{}).Boot(newApp(t, values))
 	}
 	expectPanic("invalid prefix", true, map[string]any{"commands": map[string]any{"prefix": "Bad Prefix"}})
-	// Packages generated without HTTP have no route registration to fail.
-	expectPanic("enabled route without router", metadata.WithHTTP, map[string]any{"routes": map[string]any{"enabled": true}})
+	// With HTTP the missing router stops boot; without HTTP, enabling routes is
+	// itself a configuration error. Either way boot never silently ignores it.
+	expectPanic("enabled route", true, map[string]any{"routes": map[string]any{"enabled": true}})
 }
 
 func TestRegisterResolvesRelativeStubsAgainstTheApplication(t *testing.T) {

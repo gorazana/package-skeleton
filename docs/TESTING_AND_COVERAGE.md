@@ -27,7 +27,7 @@ Requirements: Go (the version in `go.mod` or newer), Bash, Make, Python 3 and a 
 | Unit | colocated `*_test.go`, `tests/unit` | Pure decisions, validation, configuration, parsing and error paths. Hand-written doubles pin each contract. |
 | Feature | `tests/feature` | Package components working through Goravel's real container and facades. |
 | Integration (consumer) | `tests/e2e` (build tag `integration`) | A temporary consuming Goravel application installs the package with the real `setup` binary, publishes resources, overrides providers and uninstalls. |
-| Workbench | `workbench/` (separate Go module) | The package inside a full Goravel application: real HTTP (Gin), SQLite migrations and rollback, published resources. |
+| Workbench | `workbench/` (separate Go module) | The package inside a full Goravel application: real HTTP (Gin), SQLite migrations and rollback, published resources. PostgreSQL 16: `go -C workbench test -run '^TestWorkbenchPostgreSQL$' -v .` with `WORKBENCH_POSTGRES_*` set. |
 | Terminal | `internal/terminal`, `cmd/configure`, `scripts/ci/terminal_smoke.py` | Rich keyboard forms on injected keystrokes and real pseudo-terminals; plain, accessible, `NO_COLOR`, redirected and CI behaviour. |
 | Fuzz | `Fuzz*` functions | Security-sensitive parsers and validators. Run with `go test -run '^$' -fuzz=FuzzName -fuzztime=30s ./path`. |
 
@@ -97,6 +97,6 @@ CI (`.github/workflows/ci.yml`) runs `scripts/ci/verify.sh` on Linux, macOS and 
 ## Limitations to state honestly
 
 - Windows and macOS run in the CI matrix; pseudo-terminal tests are Linux/POSIX only and are skipped elsewhere.
-- Database integration uses SQLite in the workbench. That is not PostgreSQL verification; add a PostgreSQL job before claiming it.
+- The workbench defaults to SQLite. `TestWorkbenchPostgreSQL` runs the migration, ORM create/find and rollback scenario on a real PostgreSQL server. It needs `WORKBENCH_POSTGRES_HOST` (plus `_PORT`, `_USER`, `_PASSWORD`, `_DATABASE`) pointing at an empty UTF-8 database; without them it is **skipped and PostgreSQL is not verified**. CI runs it against a `postgres:16` service and fails if the test skipped instead of passing. Other engines (MySQL, SQL Server) are not verified.
 - Optional frontend code (if you add one under `resources/frontend`) needs its own test runner, such as Vitest. Its coverage is separate from Go coverage.
 - Tests that run as the root user cannot verify permission-denied behaviour; such checks are skipped or replaced by other failure modes.

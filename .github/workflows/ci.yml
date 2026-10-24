@@ -46,6 +46,53 @@ jobs:
         shell: bash
         run: bash scripts/ci/verify.sh
 
+  postgres:
+    # The workbench defaults to SQLite; this job proves the package's migration
+    # and ORM code on a real PostgreSQL 16 server. Public repos run it
+    # automatically; private repos opt in to hosted minutes.
+    if: github.event.repository.private == false || vars.ENABLE_HOSTED_CI == 'true'
+    name: Workbench on PostgreSQL 16
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: workbench
+          POSTGRES_DB: workbench
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: stable
+          cache-dependency-path: '**/go.sum'
+      - name: Run the PostgreSQL workbench scenario
+        shell: bash
+        env:
+          WORKBENCH_POSTGRES_HOST: 127.0.0.1
+          WORKBENCH_POSTGRES_PORT: '5432'
+          WORKBENCH_POSTGRES_USER: postgres
+          WORKBENCH_POSTGRES_PASSWORD: workbench
+          WORKBENCH_POSTGRES_DATABASE: workbench
+        run: |
+          if ! grep -qs 'func TestWorkbenchPostgreSQL' workbench/*_test.go; then
+            echo 'Not applicable: this package has no PostgreSQL workbench scenario.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          go -C workbench test -count=1 -run '^TestWorkbenchPostgreSQL$' -v . | tee postgres.log
+          # A skipped test is not verification: require an explicit pass.
+          grep -q -- '--- PASS: TestWorkbenchPostgreSQL' postgres.log
+          echo 'PostgreSQL 16: workbench migration, ORM create/find and rollback PASSED.' >> "$GITHUB_STEP_SUMMARY"
+
   self_hosted:
     # Persistent machines never execute pull_request or pull_request_target code.
     # Set labels explicitly per repository; no organization-specific label leaks
