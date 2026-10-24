@@ -4,8 +4,8 @@ import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
-	"github.com/elcomware/goravel-package-skeleton/workbench/app/services"
+	packageapi "github.com/gorazana/package-skeleton"
+	"github.com/gorazana/package-skeleton/workbench/app/services"
 )
 
 // AppServiceProvider owns application bindings; the package provider continues
