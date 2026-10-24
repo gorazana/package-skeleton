@@ -101,9 +101,12 @@ func TestRichConfirmAndCancellation(t *testing.T) {
 		t.Fatalf("confirm typed no: %v %v", ok, err)
 	}
 	for name, run := range map[string]func(*UI) error{
-		"input":   func(ui *UI) error { _, err := ui.Input(richContext(t), "Name", "", nil); return err },
-		"select":  func(ui *UI) error { _, err := ui.Select(richContext(t), "Pick", []Option{{"A", "a"}}, ""); return err },
-		"multi":   func(ui *UI) error { _, err := ui.MultiSelect(richContext(t), "Pick", []Option{{"A", "a"}}, nil); return err },
+		"input":  func(ui *UI) error { _, err := ui.Input(richContext(t), "Name", "", nil); return err },
+		"select": func(ui *UI) error { _, err := ui.Select(richContext(t), "Pick", []Option{{"A", "a"}}, ""); return err },
+		"multi": func(ui *UI) error {
+			_, err := ui.MultiSelect(richContext(t), "Pick", []Option{{"A", "a"}}, nil)
+			return err
+		},
 		"confirm": func(ui *UI) error { _, err := ui.Confirm(richContext(t), "Apply?", true); return err },
 		"secret":  func(ui *UI) error { _, err := ui.Secret(richContext(t), "Token", nil); return err },
 	} {

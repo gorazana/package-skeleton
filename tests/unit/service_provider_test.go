@@ -98,8 +98,10 @@ type bootingApp struct {
 func (a *bootingApp) Publishes(_ string, _ map[string]string, groups ...string) {
 	a.groups = append(a.groups, groups...)
 }
-func (a *bootingApp) Commands(commands []console.Command) { a.commands = append(a.commands, commands...) }
-func (a *bootingApp) MakeArtisan() console.Artisan        { return nil }
+func (a *bootingApp) Commands(commands []console.Command) {
+	a.commands = append(a.commands, commands...)
+}
+func (a *bootingApp) MakeArtisan() console.Artisan { return nil }
 
 func TestRootProviderForwardsRelationshipAndBoot(t *testing.T) {
 	provider := &packageapi.ServiceProvider{}
