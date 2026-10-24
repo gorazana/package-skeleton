@@ -28,7 +28,9 @@ library uses embedded mode only: **19 supported combinations** in total.
 Every generated module is compiled; its unit/feature/command tests and consumer
 workbench are exercised as applicable. Representative generated consumers also
 exercise native installation and publishing. The all-features profiles run the
-complete HTTP, SQLite, migration and live-reload workbench tests.
+complete HTTP, SQLite, migration and live-reload workbench tests. Four additional
+custom selections cover the combinations not represented by family presets,
+so all eight HTTP/database/business-command on/off combinations are exercised.
 
 The admin preset is a backend foundation with frontend extension points, not a
 finished Vue/Inertia interface. PostgreSQL, provider-specific network behaviour,
@@ -43,6 +45,9 @@ capabilities.
 - Generated no-HTTP consumers inspect Goravel's native route registry. An empty
   HTTP 200 from an unmatched framework fallback is not evidence that a package
   route was registered. Enabled routes must actually return the package response.
+- Custom database-only consumers use the pinned Goravel migration command
+  contract, without an unsupported `--force` flag; both up and down effects are
+  asserted against SQLite.
 - Native capabilities come from Goravel's binding registry rather than a second
   hardcoded list. Terminal search/checkbox tests select by capability name.
 - Large native-service menus have a bounded scrolling viewport, keeping the

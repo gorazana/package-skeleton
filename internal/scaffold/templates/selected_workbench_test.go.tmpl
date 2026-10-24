@@ -43,9 +43,9 @@ func TestSelectedWorkbenchProcess(t *testing.T){
  if metadata.WithHTTP&&!strings.Contains(response.Body.String(),"Hello, Ada!"){t.Fatalf("HTTP component did not use the package service: %s",response.Body.String())}
  if metadata.WithCommands{if err:=app.MakeArtisan().Run([]string{"workbench","artisan","skeleton:greet","Ada"},false);err!=nil{t.Fatal(err)}}
  if metadata.WithDatabase{
-  if err:=app.MakeArtisan().Run([]string{"workbench","artisan","migrate","--force"},false);err!=nil{t.Fatal(err)}
+  if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}
   if !app.MakeSchema().HasTable("skeleton_records"){t.Fatal("native SQLite migration did not create example table")}
-  if err:=app.MakeArtisan().Run([]string{"workbench","artisan","migrate:rollback","--force"},false);err!=nil{t.Fatal(err)}
+  if err:=app.MakeArtisan().Call("migrate:rollback");err!=nil{t.Fatal(err)}
   if app.MakeSchema().HasTable("skeleton_records"){t.Fatal("native rollback did not remove example table")}
  }
 }

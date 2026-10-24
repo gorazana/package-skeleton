@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Added
+
+- Seven package families with 19 supported family/delivery combinations and independent HTTP, database and business-command component selection.
+- Native Goravel capability selection from the framework registry, retaining host-owned logging, cache, authentication, queue, storage and database implementations.
+- Author and consumer terminal interfaces with searchable checkboxes, rich/plain modes, accessibility, colour controls, validated previews and cancellation.
+- Selective resource publication, provenance-aware updates, recoverable source transactions and complete application-owned local-module adoption.
+- Shared GitHub community templates, configurable CI, semantic-version guards and exact-commit release publication with atomic tag creation.
+
+### Changed
+
+- Canonical module and repository identity is now `github.com/gorazana/package-skeleton`; the workbench and tools retain independent module boundaries.
+- Generated package tests exercise real Goravel consumers, optional components, SQLite migrations and source ownership rather than declaring unsupported profiles available.
+
+### Fixed
+
+- Publication metadata/fixture compatibility, whitespace-sensitive assertions, disabled-route detection and large terminal-menu clipping.
+- Custom database-only workbench fixtures now use Goravel's supported `migrate` and `migrate:rollback` calls without an unsupported force flag.
+- Full consumer suites have explicit resource and timeout limits; release publication refuses a pre-existing or concurrently created version tag.
+
 ## 0.2.0 — 2026-10-22
 
 - Move reusable package implementation from `app/` to `core/`, including generated packages, imports, examples and documentation.
