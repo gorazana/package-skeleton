@@ -3,6 +3,7 @@ package main_test
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -80,7 +81,7 @@ func TestWorkbench(t *testing.T) {
 			if scenario == "package_routes_disabled_service" {
 				overrides["SKELETON_ENABLED"] = "false"
 			}
-			command := exec.CommandContext(ctx, executable, "-test.run=^TestWorkbenchProcess$", "-test.v")
+			command := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestWorkbenchProcess$", "-test.v"}, childCoverage()...)...)
 			command.Env = environmentWith(overrides)
 			output, err := command.CombinedOutput()
 			if err != nil {
@@ -139,6 +140,16 @@ func TestWorkbenchPostgreSQL(t *testing.T) {
 	if !strings.Contains(string(output), "database server: PostgreSQL ") {
 		t.Fatalf("scenario did not prove it ran on PostgreSQL:\n%s", output)
 	}
+}
+
+// childCoverage forwards the coverage directory Go created for this test
+// binary, so statements executed by the re-executed scenario processes are
+// merged into the same workbench profile instead of being lost.
+func childCoverage() []string {
+	if directory := flag.Lookup("test.gocoverdir"); directory != nil && directory.Value.String() != "" {
+		return []string{"-test.gocoverdir=" + directory.Value.String()}
+	}
+	return nil
 }
 
 func TestWorkbenchProcess(t *testing.T) {
