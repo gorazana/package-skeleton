@@ -86,3 +86,5 @@ The optional hosted workflow defines compatibility lanes. Private repositories o
 ## Frontend and browser tests
 
 The base package has no frontend dependency or browser test runner. When a package gains a UI, keep its frontend unit/component tests with `resources/frontend/` and its consuming-app browser tests under `workbench/tests/browser/`. Build the actual production frontend and run it through the workbench; test routes, validation, published overrides, assets, and navigation. [Frontend integration](FRONTEND.md) explains the native view, templ, and Inertia boundaries. A passing Go suite alone does not validate those optional frontend paths.
+
+For generated HTML/Markdown/JSON coverage and regression gates, see [Testing and Coverage](TESTING_AND_COVERAGE.md).

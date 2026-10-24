@@ -102,3 +102,7 @@ If you cloned this repository rather than using GitHub's template button, point 
 [Architecture](docs/ARCHITECTURE.md) · [Configuration and replacement services](docs/CONFIGURATION.md) · [Native contracts](docs/NATIVE_GORAVEL_CAPABILITIES.md) · [Terminal experience](docs/TERMINAL.md) · [Publishing and ownership](docs/PUBLISHING.md) · [Workbench](workbench/README.md) · [Frontend extension points](docs/FRONTEND.md) · [Testing](docs/TESTING.md) · [Release evidence](docs/VERIFICATION.md)
 
 Gorazana is independent of the Goravel maintainers. [MIT licence](LICENSE).
+
+## Coverage for contributors
+
+Use `make coverage` to generate an HTML, Markdown, terminal, and JSON statement-coverage report. The combined root-module figure includes cross-package execution. Nested `workbench/` and `workbench/tools/` modules are verified separately and are **not** part of that percentage. A baseline is explicitly established with `make coverage-baseline`; CI refuses a regression once `.coverage-baseline.json` is committed. Generated packages receive their own coverage tools, not the skeleton's baseline. See [Testing and Coverage](docs/TESTING_AND_COVERAGE.md) and the [measured skeleton baseline](docs/COVERAGE_BASELINE.md).

@@ -155,6 +155,12 @@
     },
     {
       "source": "docs/CI_RELEASE_RUNBOOK.md"
+    },
+    {
+      "source": "docs/TESTING_AND_COVERAGE.md"
+    },
+    {
+      "source": "scripts/coverage"
     }
   ],
   "cleanup": [

@@ -868,9 +868,13 @@ func providerName(name string) string {
 }
 
 func excluded(name string) bool {
+	// Exclude generated coverage evidence, but retain the source toolkit in scripts/coverage.
+	if name == "coverage" || strings.HasPrefix(name, "coverage/") {
+		return true
+	}
 	for _, part := range strings.Split(name, "/") {
 		switch part {
-		case ".git", ".hg", ".svn", ".superpowers", ".cache", ".gocache", ".gomodcache", "node_modules", "vendor", "build", "dist", "coverage", ".DS_Store", "__pycache__", ".gorazana":
+		case ".git", ".hg", ".svn", ".superpowers", ".cache", ".gocache", ".gomodcache", "node_modules", "vendor", "build", "dist", ".DS_Store", "__pycache__", ".gorazana":
 			return true
 		}
 	}

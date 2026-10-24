@@ -104,3 +104,7 @@ make -C workbench verify
 - [Contributing](CONTRIBUTING.md) · [Releasing](docs/RELEASING.md)
 
 [MIT license](LICENSE).
+
+## Tests and coverage
+
+Run `make verify` for native Go tests and `make coverage` to generate `coverage/index.html`, `coverage/report.md`, and `coverage/report.json`. Run `make coverage-baseline` after reviewing the actual results, and commit `.coverage-baseline.json` to enforce a package-specific coverage minimum. See [Testing and Coverage](docs/TESTING_AND_COVERAGE.md).

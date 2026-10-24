@@ -9,6 +9,7 @@ python_command="${PYTHON:-python3}"
 "$go_command" version
 "$python_command" scripts/release/guard.py --check-package
 "$python_command" -m unittest discover -s scripts/release -p 'test_*.py'
+if [[ -f scripts/coverage/test_coverage.py ]]; then "$python_command" -m unittest discover -s scripts/coverage -p 'test_*.py'; fi
 
 formatting="$(find . -path './.git' -prune -o -path './vendor' -prune -o -path './workbench' -prune -o -type f -name '*.go' -exec gofmt -l {} +)"
 if [[ -n "$formatting" ]]; then printf '%s\n' "$formatting"; echo 'Unformatted Go source.' >&2; exit 1; fi

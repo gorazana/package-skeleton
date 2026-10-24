@@ -39,6 +39,11 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 		"CHANGELOG.md":                       "docs/CHANGELOG.package.md",
 		"scripts/ci/verify.sh":               "scripts/ci/verify.sh",
 		"scripts/ci/verify-release.sh":       "scripts/ci/verify-release.sh",
+		"scripts/coverage/run.sh":            "scripts/coverage/run.sh",
+		"scripts/coverage/report.py":         "scripts/coverage/report.py",
+		"scripts/coverage/gate.py":           "scripts/coverage/gate.py",
+		"scripts/coverage/test_coverage.py":  "scripts/coverage/test_coverage.py",
+		"docs/TESTING_AND_COVERAGE.md":       "docs/TESTING_AND_COVERAGE.md",
 		"scripts/release/guard.py":           "scripts/release/guard.py",
 		"scripts/release/test_guard.py":      "scripts/release/test_guard.py",
 		"scripts/release/test_publish.py":    "scripts/release/test_publish.py",
@@ -54,8 +59,8 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 		}
 		sources[target] = string(content)
 	}
-	sources[".gitignore"] = "/vendor/\n/.build/\n/coverage.out\n__pycache__/\n*.py[cod]\n"
-	sources["Makefile"] = "GO ?= go\n.PHONY: test vet verify\ntest:\n\t$(GO) test -race -count=1 ./...\nvet:\n\t$(GO) vet ./...\nverify:\n\tbash scripts/ci/verify.sh\n"
+	sources[".gitignore"] = "/vendor/\n/.build/\n/coverage.out\n/coverage/\n__pycache__/\n*.py[cod]\n"
+	sources["Makefile"] = "GO ?= go\n.PHONY: test vet verify coverage coverage-all coverage-baseline coverage-check\ntest:\n\t$(GO) test -race -count=1 ./...\nvet:\n\t$(GO) vet ./...\nverify:\n\tbash scripts/ci/verify.sh\ncoverage:\n\tbash scripts/coverage/run.sh\ncoverage-baseline:\n\tCOVERAGE_NO_GATE=1 bash scripts/coverage/run.sh\n\tpython3 scripts/coverage/gate.py coverage/report.json --set-baseline\ncoverage-check:\n\tpython3 scripts/coverage/gate.py coverage/report.json\ncoverage-all: coverage\n"
 	files := make([]file, 0, len(sources)+1)
 	for name, content := range sources {
 		files = append(files, file{name: name, data: []byte(content), mode: 0644})
