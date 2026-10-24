@@ -11,8 +11,8 @@ import (
 	"github.com/goravel/framework/packages"
 	"github.com/goravel/framework/packages/modify"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/installation"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/installation"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func main() {
