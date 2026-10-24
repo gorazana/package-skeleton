@@ -38,10 +38,12 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	var identity identityInput
 	var interactive, yes bool
 	var nativeContracts string
+	var publishResources string
 	flags := flag.NewFlagSet("configure", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.StringVar(&identity.owner, "owner", "", "GitHub username or organization; prefill the wizard")
 	flags.StringVar(&identity.repository, "name", "", "Repository name, for example goravel-example; prefill the wizard")
+	flags.StringVar(&publishResources, "publish", "", "Publishable Goravel resource groups: config,provider,stubs,migrations or none")
 	flags.StringVar(&nativeContracts, "native", "", "Comma-separated host Goravel contract requirements (cache,log,auth,orm,queue,storage etc.)")
 	flags.StringVar(&options.Module, "module", "", "Advanced: full Go module path, including a custom host or /v2 suffix; replaces --owner and --name")
 	flags.StringVar(&options.Package, "package", "", "Lowercase Go package identifier (suggested from the repository name)")
@@ -72,6 +74,12 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 			return 0
 		}
 		return 2
+	}
+	if publishResources != "" {
+		options.PublishSelected = true
+		var parseErr error
+		options.PublishGroups, parseErr = scaffold.ParsePublicationGroups(publishResources)
+		if parseErr != nil { fmt.Fprintln(stderr, "configure:", parseErr); return 2 }
 	}
 	if nativeContracts != "" {
 		var parseErr error
