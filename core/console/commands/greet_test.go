@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/contracts"
 	"github.com/goravel/framework/contracts/console"
 )
 
