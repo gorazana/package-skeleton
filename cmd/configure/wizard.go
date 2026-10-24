@@ -194,6 +194,7 @@ func (d dialogue) askOptions(state *answers) error {
 		}
 		*question.value = value
 	}
+	if options.Profile.Family != "" || options.Profile.Delivery != "" {
 	familyDefault := string(options.Profile.Family)
 	if familyDefault == "" { familyDefault = "framework" }
 	family, err := d.ask("Package family (library/framework/api/admin/domain/adapter/tool)", familyDefault)
@@ -204,6 +205,7 @@ func (d dialogue) askOptions(state *answers) error {
 	delivery, err := d.ask("Delivery (embedded/hybrid/application-owned)", deliveryDefault)
 	if err != nil { return err }
 	options.Profile.Delivery = scaffold.DeliveryMode(strings.ToLower(strings.TrimSpace(delivery)))
+	}
 	value, err := d.askMigrations(options.WithMigrations)
 	if err != nil {
 		return err
@@ -329,12 +331,12 @@ func initialRepository(source string, options scaffold.Options) string {
 	case options.Output != "":
 		repository = filepath.Base(options.Output)
 	case options.Package != "":
-		repository = options.Package
+		repository = "goravel-" + options.Package
 	default:
 		repository = filepath.Base(filepath.Clean(source))
 	}
-	if !validRepository(repository) || repository == "package-skeleton" {
-		return "example"
+	if !validRepository(repository) || repository == "goravel-package-skeleton" {
+		return "goravel-example"
 	}
 	return repository
 }
