@@ -4,7 +4,7 @@ import (
 	"github.com/goravel/framework/contracts/database/schema"
 	"github.com/goravel/framework/facades"
 
-	packagemigrations "github.com/elcomware/goravel-package-skeleton/database/migrations"
+	packagemigrations "github.com/gorazana/package-skeleton/database/migrations"
 )
 
 // Migrations is the standard native registration point. Goravel's package
