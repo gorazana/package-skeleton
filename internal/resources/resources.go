@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	packageresources "github.com/elcomware/goravel-package-skeleton/resources"
+	packageresources "github.com/gorazana/package-skeleton/resources"
 )
 
 // Loader reads resources from an optional application override directory.

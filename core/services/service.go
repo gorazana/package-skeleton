@@ -11,9 +11,9 @@ import (
 	"text/template"
 	"unicode/utf8"
 
-	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	"github.com/elcomware/goravel-package-skeleton/internal/resources"
+	packageconfig "github.com/gorazana/package-skeleton/config"
+	"github.com/gorazana/package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/internal/resources"
 )
 
 // ErrDisabled is the contracts.ErrDisabled sentinel returned when the configured

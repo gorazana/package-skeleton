@@ -12,14 +12,14 @@ import (
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/packages"
 
-	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	"github.com/elcomware/goravel-package-skeleton/core/console/commands"
-	packageservices "github.com/elcomware/goravel-package-skeleton/core/services"
-	packagecontainer "github.com/elcomware/goravel-package-skeleton/internal/container"
-	"github.com/elcomware/goravel-package-skeleton/internal/installation"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
-	packageroutes "github.com/elcomware/goravel-package-skeleton/routes"
+	packageconfig "github.com/gorazana/package-skeleton/config"
+	"github.com/gorazana/package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/core/console/commands"
+	packageservices "github.com/gorazana/package-skeleton/core/services"
+	packagecontainer "github.com/gorazana/package-skeleton/internal/container"
+	"github.com/gorazana/package-skeleton/internal/installation"
+	"github.com/gorazana/package-skeleton/internal/metadata"
+	packageroutes "github.com/gorazana/package-skeleton/routes"
 )
 
 // SkeletonServiceProvider is the package's native Goravel lifecycle integration.
@@ -82,12 +82,16 @@ func (*SkeletonServiceProvider) Boot(app foundation.Application) {
 		panic(fmt.Errorf("initialize %s package resources: %w", metadata.Name, err))
 	}
 	for tag, paths := range host.Groups() {
+		if !metadata.CanPublish(tag) {
+			continue
+		}
 		app.Publishes(metadata.Module, paths, metadata.Name+"-"+tag)
 	}
 	if opts.CommandsEnabled {
 		app.Commands([]console.Command{
 			commands.NewGreet(opts.CommandPrefix+":greet", func() (contracts.Service, error) { return packagecontainer.Resolve(app) }),
 			commands.NewPublish(opts.CommandPrefix+":publish", host, app.MakeArtisan(), metadata.WithMigrations),
+			commands.NewAdopt(opts.CommandPrefix+":adopt", host),
 		})
 	}
 	if opts.RoutesEnabled {

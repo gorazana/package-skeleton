@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"testing"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/gorazana/package-skeleton"
 )
 
 func TestProviderRuntimeIdentityContainsThePackageName(t *testing.T) {

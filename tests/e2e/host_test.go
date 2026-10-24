@@ -14,7 +14,7 @@ import (
 
 	"golang.org/x/mod/module"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func TestNativeGoravelInstallationPublishingAndApplicationOverrides(t *testing.T) {
@@ -92,37 +92,50 @@ func init(){facades.Config().Add("app",map[string]any{"name":"Package acceptance
 	run(t, host, true, "go", "mod", "tidy")
 	run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
 	assertOutput(t, run(t, host, true, appBin), "RESULT:Hello, Ada!")
-	assertOutput(t, run(t, host, true, appBin, "artisan", metadata.Name+":greet", "Grace"), "Hello, Grace!")
+	if metadata.WithCommands {
+		assertOutput(t, run(t, host, true, appBin, "artisan", metadata.Name+":greet", "Grace"), "Hello, Grace!")
+	} else if strings.Contains(run(t, host, true, appBin, "artisan", "list"), metadata.Name+":greet") {
+		t.Fatal("disabled business command is registered")
+	}
 
 	// Production binaries must not require source or go.mod just to boot.
 	noSource := temporaryDirectory(t)
 	assertOutput(t, run(t, noSource, true, appBin), "RESULT:Hello, Ada!")
 
-	run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "config")
+	greeting := "Hello"
 	configFile := "config/" + metadata.Name + ".go"
 	customConfig := fmt.Sprintf("package config\nimport \"github.com/goravel/framework/facades\"\nfunc init(){facades.Config().Add(%q,map[string]any{\"greeting\":\"Bonjour\"})}\n", metadata.Name)
-	write(t, host, configFile, customConfig)
-	run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "config")
-	if read(t, host, configFile) != customConfig {
-		t.Fatal("publication overwrote customized config without force")
+	if metadata.PublishConfig {
+		run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "config")
+		write(t, host, configFile, customConfig)
+		run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "config")
+		if metadata.PublishConfig && read(t, host, configFile) != customConfig {
+			t.Fatal("publication overwrote customized config without force")
+		}
+		run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
+		greeting = "Bonjour"
+		assertOutput(t, run(t, host, true, appBin), "RESULT:"+greeting+", Ada!")
+	} else {
+		assertOutput(t, run(t, host, false, appBin, "artisan", metadata.Name+":publish", "--tag", "config"), "not enabled")
 	}
-	run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
-	assertOutput(t, run(t, host, true, appBin), "RESULT:Bonjour, Ada!")
-
-	run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs")
 	stubFile := "stubs/" + metadata.Name + "/greeting.stub"
-	write(t, host, stubFile, "Application {{.Name}}")
-	assertOutput(t, run(t, host, true, appBin), "RESULT:Application Ada")
-	run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs")
-	if read(t, host, stubFile) != "Application {{.Name}}" {
-		t.Fatal("publication overwrote customized stub")
+	if metadata.PublishStubs {
+		run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs")
+		write(t, host, stubFile, "Application {{.Name}}")
+		assertOutput(t, run(t, host, true, appBin), "RESULT:Application Ada")
+		run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs")
+		if read(t, host, stubFile) != "Application {{.Name}}" {
+			t.Fatal("publication overwrote customized stub")
+		}
+		run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs", "--force")
+		assertOutput(t, run(t, host, true, appBin), "RESULT:"+greeting+", Ada!")
+	} else {
+		assertOutput(t, run(t, host, false, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs"), "not enabled")
 	}
-	run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "stubs", "--force")
-	assertOutput(t, run(t, host, true, appBin), "RESULT:Bonjour, Ada!")
-
-	run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "provider")
-	providerFile := "app/providers/" + metadata.Name + "_service_provider.go"
-	write(t, host, providerFile, fmt.Sprintf(`package providers
+	if metadata.PublishProvider {
+		run(t, host, true, appBin, "artisan", metadata.Name+":publish", "--tag", "provider")
+		providerFile := "app/providers/" + metadata.Name + "_service_provider.go"
+		write(t, host, providerFile, fmt.Sprintf(`package providers
 import (
  "github.com/goravel/framework/contracts/foundation"
  extension %q
@@ -134,26 +147,34 @@ func (p *%s) Register(app foundation.Application) {
 type applicationService struct{}
 func (*applicationService) Greet(name string)(string,error){return "Custom provider "+name,nil}
 `, metadata.Module, metadata.Provider, metadata.Provider))
-	run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
-	assertOutput(t, run(t, host, true, appBin), "RESULT:Custom provider Ada")
-
-	// When the application removes its custom provider, synchronization selects
-	// the bundled provider again without restoring or deleting custom files.
-	if err := os.Remove(filepath.Join(host, providerFile)); err != nil {
-		t.Fatal(err)
+		run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
+		assertOutput(t, run(t, host, true, appBin), "RESULT:Custom provider Ada")
+		if err := os.Remove(filepath.Join(host, providerFile)); err != nil {
+			t.Fatal(err)
+		}
+		run(t, host, true, setupBin, "install", "--main-path=example.test/packagehost")
+		run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
+		assertOutput(t, run(t, host, true, appBin), "RESULT:"+greeting+", Ada!")
+	} else {
+		assertOutput(t, run(t, host, false, appBin, "artisan", metadata.Name+":publish", "--tag", "provider"), "not enabled")
 	}
-	run(t, host, true, setupBin, "install", "--main-path=example.test/packagehost")
-	run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
-	assertOutput(t, run(t, host, true, appBin), "RESULT:Bonjour, Ada!")
 	bad := run(t, host, false, appBin, "artisan", metadata.Name+":publish", "--tag", "unrecognized")
 	assertOutput(t, bad, "unknown resource tag")
 
 	run(t, host, true, setupBin, "uninstall", "--main-path=example.test/packagehost")
-	if read(t, host, configFile) != customConfig {
+	if metadata.PublishConfig && read(t, host, configFile) != customConfig {
 		t.Fatal("uninstall removed customized config")
 	}
-	if _, err := os.Stat(filepath.Join(host, stubFile)); err != nil {
-		t.Fatal("uninstall removed published stub", err)
+	if metadata.PublishStubs {
+		if _, err := os.Stat(filepath.Join(host, stubFile)); err != nil {
+			t.Fatal("uninstall removed published stub", err)
+		}
+	}
+	if metadata.Delivery == "application-owned" {
+		owned := filepath.Join(host, "modules", metadata.Name, "go.mod")
+		if _, err := os.Stat(owned); err != nil {
+			t.Fatal("uninstall removed application-owned source", err)
+		}
 	}
 	run(t, host, true, "go", "build", "-buildvcs=false", "-o", appBin, ".")
 	if output := run(t, host, true, appBin, "artisan", "list"); strings.Contains(output, metadata.Name+":greet") {

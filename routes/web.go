@@ -9,10 +9,10 @@ import (
 	contractsroute "github.com/goravel/framework/contracts/route"
 	frameworkroute "github.com/goravel/framework/route"
 
-	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
-	packagecontrollers "github.com/elcomware/goravel-package-skeleton/core/http/controllers"
-	packagemiddleware "github.com/elcomware/goravel-package-skeleton/core/http/middleware"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	packageconfig "github.com/gorazana/package-skeleton/config"
+	packagecontrollers "github.com/gorazana/package-skeleton/core/http/controllers"
+	packagemiddleware "github.com/gorazana/package-skeleton/core/http/middleware"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // Register adds GET /<RoutePrefix>/greet under the name "skeleton.greet". The

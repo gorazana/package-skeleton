@@ -10,3 +10,7 @@
 /dist/
 /tmp/
 *.test
+
+/.gorazana/
+__pycache__/
+*.py[cod]

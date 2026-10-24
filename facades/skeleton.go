@@ -4,8 +4,8 @@ package facades
 import (
 	frameworkfacades "github.com/goravel/framework/facades"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	packagecontainer "github.com/elcomware/goravel-package-skeleton/internal/container"
+	"github.com/gorazana/package-skeleton/contracts"
+	packagecontainer "github.com/gorazana/package-skeleton/internal/container"
 )
 
 // Skeleton returns the service from Goravel's current application container.

@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
+	"github.com/gorazana/package-skeleton/contracts"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/gorazana/package-skeleton"
 )
 
 // This is a narrow provider boundary adapter, not an application integration

@@ -1,0 +1,23 @@
+name: Feature proposal
+description: Propose a focused extension to a Gorazana package
+title: "feat: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and use case
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed API or integration
+      description: Explain why native Goravel facilities are insufficient
+    validations:
+      required: true
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility, ownership and security implications
+    validations:
+      required: true

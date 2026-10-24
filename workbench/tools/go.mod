@@ -1,4 +1,4 @@
-module github.com/elcomware/goravel-package-skeleton/workbench/tools
+module github.com/gorazana/package-skeleton/workbench/tools
 
 go 1.25.0
 

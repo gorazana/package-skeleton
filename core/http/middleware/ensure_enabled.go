@@ -7,9 +7,9 @@ import (
 
 	"github.com/goravel/framework/contracts/http"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	packageresponses "github.com/elcomware/goravel-package-skeleton/core/http/responses"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/contracts"
+	packageresponses "github.com/gorazana/package-skeleton/core/http/responses"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // EnsureEnabled applies the package's configured enablement at the HTTP boundary.

@@ -8,10 +8,10 @@ import (
 
 	"github.com/goravel/framework/contracts/http"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	packagerequests "github.com/elcomware/goravel-package-skeleton/core/http/requests"
-	packageresponses "github.com/elcomware/goravel-package-skeleton/core/http/responses"
-	packagefacades "github.com/elcomware/goravel-package-skeleton/facades"
+	"github.com/gorazana/package-skeleton/contracts"
+	packagerequests "github.com/gorazana/package-skeleton/core/http/requests"
+	packageresponses "github.com/gorazana/package-skeleton/core/http/responses"
+	packagefacades "github.com/gorazana/package-skeleton/facades"
 )
 
 // GreetingController validates an optional name and renders it through the

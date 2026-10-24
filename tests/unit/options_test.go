@@ -8,7 +8,8 @@ import (
 	"github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/http"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/gorazana/package-skeleton"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func testConfig(t *testing.T, values map[string]any) *config.Application {
@@ -64,6 +65,9 @@ func TestMissingConfigUsesPackageDefaults(t *testing.T) {
 }
 
 func TestRouteConfigRejectsInvalidMiddleware(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	for _, value := range []any{"auth", []string{"auth"}, []any{}, false, 1} {
 		_, err := packageapi.LoadOptions(testConfig(t, map[string]any{
 			"routes": map[string]any{"middleware": value},
@@ -75,6 +79,9 @@ func TestRouteConfigRejectsInvalidMiddleware(t *testing.T) {
 }
 
 func TestRouteConfigRejectsUnsafePrefix(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	for _, prefix := range []string{
 		"", " example", "example ", "example admin", "example\tadmin", "/example", "example/",
 		"example//admin", ".", "..", "example/../admin", "example/./admin", `example\admin`,
@@ -92,6 +99,9 @@ func TestRouteConfigRejectsUnsafePrefix(t *testing.T) {
 }
 
 func TestRouteConfigRejectsNonemptyUnsafePrefixWhenDisabled(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	_, err := packageapi.LoadOptions(testConfig(t, map[string]any{
 		"routes": map[string]any{"enabled": false, "prefix": "example/../admin"},
 	}))
@@ -101,6 +111,9 @@ func TestRouteConfigRejectsNonemptyUnsafePrefixWhenDisabled(t *testing.T) {
 }
 
 func TestRouteConfigDefaultsKeepHTTPDisabled(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	loaded, err := packageapi.LoadOptions(nil)
 	if err != nil {
 		t.Fatal(err)
@@ -118,6 +131,9 @@ func (*routeConfigMiddleware) Handle(http.Context)          {}
 func (middleware *routeConfigMiddleware) Signature() string { return middleware.name }
 
 func TestRouteConfigOverridesPreserveMiddlewareAndOtherDefaults(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	first, second := &routeConfigMiddleware{name: "first"}, &routeConfigMiddleware{name: "second"}
 	options, err := packageapi.LoadOptions(testConfig(t, map[string]any{
 		"routes": map[string]any{
@@ -136,6 +152,9 @@ func TestRouteConfigOverridesPreserveMiddlewareAndOtherDefaults(t *testing.T) {
 }
 
 func TestRouteConfigAllowsMissingAndNilMiddleware(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	for _, routes := range []map[string]any{{}, {"middleware": nil}, {"middleware": []http.Middleware(nil)}} {
 		options, err := packageapi.LoadOptions(testConfig(t, map[string]any{"routes": routes}))
 		if err != nil || options.RouteMiddleware != nil {
@@ -145,6 +164,9 @@ func TestRouteConfigAllowsMissingAndNilMiddleware(t *testing.T) {
 }
 
 func TestRouteConfigRejectsNilMiddlewareEntries(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	for _, example := range []struct {
 		name       string
 		middleware http.Middleware
@@ -170,6 +192,9 @@ func TestRouteConfigRejectsNilMiddlewareEntries(t *testing.T) {
 }
 
 func TestRouteConfigAcceptsLiteralPathSegments(t *testing.T) {
+	if !metadata.WithHTTP {
+		t.Skip("HTTP component was not selected")
+	}
 	for _, prefix := range []string{"example", "example/admin", "v1/Example_2-admin", "example.v2/admin~preview"} {
 		options, err := packageapi.LoadOptions(testConfig(t, map[string]any{
 			"routes": map[string]any{"prefix": prefix},
@@ -177,5 +202,16 @@ func TestRouteConfigAcceptsLiteralPathSegments(t *testing.T) {
 		if err != nil || options.RoutePrefix != prefix {
 			t.Errorf("literal prefix %q: options=%+v, error=%v", prefix, options, err)
 		}
+	}
+}
+
+func TestOmittedHTTPComponentCannotBeEnabled(t *testing.T) {
+	if metadata.WithHTTP {
+		return
+	}
+	options := packageapi.DefaultOptions()
+	options.RoutesEnabled = true
+	if err := options.Validate(); err == nil {
+		t.Fatal("omitted HTTP capability silently enabled")
 	}
 }

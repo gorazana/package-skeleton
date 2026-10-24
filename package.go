@@ -13,10 +13,10 @@ import (
 	contractsconfig "github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
 
-	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	packageservices "github.com/elcomware/goravel-package-skeleton/core/services"
-	packagecontainer "github.com/elcomware/goravel-package-skeleton/internal/container"
+	packageconfig "github.com/gorazana/package-skeleton/config"
+	"github.com/gorazana/package-skeleton/contracts"
+	packageservices "github.com/gorazana/package-skeleton/core/services"
+	packagecontainer "github.com/gorazana/package-skeleton/internal/container"
 )
 
 // Binding is the Goravel container key used by Resolve, the package facade and

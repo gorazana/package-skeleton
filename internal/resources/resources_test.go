@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/resources"
+	"github.com/gorazana/package-skeleton/internal/resources"
 )
 
 const defaultGreeting = "{{.Greeting}}, {{.Name}}!"

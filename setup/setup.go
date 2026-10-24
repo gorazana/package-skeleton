@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,8 +12,8 @@ import (
 	"github.com/goravel/framework/packages"
 	"github.com/goravel/framework/packages/modify"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/installation"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/installation"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func main() {
@@ -34,6 +35,16 @@ func main() {
 		fail(err)
 	}
 	setup.Install(modify.Call(func(_ []contractsmodify.Option) error {
+		if metadata.Delivery == "application-owned" {
+			plan, err := host.PrepareAdoption(installation.AdoptionOptions{})
+			if err != nil {
+				return err
+			}
+			if plan.AlreadyOwned {
+				return host.Sync(metadata.WithMigrations)
+			}
+			return plan.Apply(context.Background())
+		}
 		return host.Sync(metadata.WithMigrations)
 	})).Uninstall(modify.Call(func(_ []contractsmodify.Option) error {
 		return host.Uninstall()

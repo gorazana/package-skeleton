@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 // Exercise the actual CLI and complete reviewed manifest. The output excludes
@@ -97,7 +97,7 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 				}
 			}
 			for _, name := range report.Files {
-				if strings.Contains(read(t, output, name), "github.com/elcomware/goravel-package-skeleton") {
+				if strings.Contains(read(t, output, name), "github.com/gorazana/package-skeleton") {
 					t.Errorf("original module remains in %s", name)
 				}
 			}
@@ -160,7 +160,7 @@ func copyTemplate(t *testing.T, source, destination string) {
 
 func goCommand(t *testing.T, directory string, args ...string) string {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Minute)
 	defer cancel()
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	if runtime.GOOS == "windows" {

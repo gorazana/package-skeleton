@@ -25,36 +25,52 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"golang.org/x/mod/modfile"
 )
 
 // Options describes the new package. InPlace rewrites the source checkout.
 // Otherwise Output must be a new directory outside the template source whose
 // parent already exists. InPlace and Output are mutually exclusive.
 type Options struct {
-	Module         string
-	Package        string
-	Output         string
-	Description    string
-	Author         string
-	WithMigrations bool
-	DryRun         bool
-	InPlace        bool
+	SourceOwnershipSelected bool
+	AllowSourceOwnership    bool
+	ComponentsSelected      bool
+	Components              []string
+	PublishSelected         bool
+	PublishGroups           []string
+	Native                  []string
+	Profile                 Profile
+	Module                  string
+	Package                 string
+	Output                  string
+	Description             string
+	Author                  string
+	WithMigrations          bool
+	DryRun                  bool
+	InPlace                 bool
 }
 
 // Result describes either the generated package or a validated dry run.
 // It deliberately makes no claim that dependencies or tests were executed.
 type Result struct {
-	Module         string   `json:"module"`
-	Package        string   `json:"package"`
-	Output         string   `json:"output"`
-	Description    string   `json:"description"`
-	Author         string   `json:"author"`
-	Provider       string   `json:"provider"`
-	WithMigrations bool     `json:"with_migrations"`
-	DryRun         bool     `json:"dry_run"`
-	InPlace        bool     `json:"in_place"`
-	Files          []string `json:"files"`
-	Removed        []string `json:"removed,omitempty"`
+	AllowSourceOwnership bool          `json:"allow_source_ownership"`
+	Components           []string      `json:"selected_components"`
+	PublishGroups        []string      `json:"publish_groups"`
+	Native               []string      `json:"native_contracts"`
+	Family               PackageFamily `json:"family"`
+	Delivery             DeliveryMode  `json:"delivery"`
+	Module               string        `json:"module"`
+	Package              string        `json:"package"`
+	Output               string        `json:"output"`
+	Description          string        `json:"description"`
+	Author               string        `json:"author"`
+	Provider             string        `json:"provider"`
+	WithMigrations       bool          `json:"with_migrations"`
+	DryRun               bool          `json:"dry_run"`
+	InPlace              bool          `json:"in_place"`
+	Files                []string      `json:"files"`
+	Removed              []string      `json:"removed,omitempty"`
 }
 
 type manifest struct {
@@ -97,6 +113,72 @@ var reference = regexp.MustCompile("(?:https?://|ssh://|git@|[A-Za-z0-9.-]+\\.[A
 // It stages the complete result, then either exclusively creates Output or
 // rewrites the selected source files in place with rollback on ordinary errors.
 func Generate(source string, options Options) (Result, error) {
+	profile, profileErr := options.Profile.Normalize()
+	if profileErr != nil {
+		return Result{}, profileErr
+	}
+	if err := profile.Active(); err != nil {
+		return Result{}, err
+	}
+	sourceOwnership := profile.Delivery == DeliveryApplicationOwned
+	if options.SourceOwnershipSelected {
+		sourceOwnership = options.AllowSourceOwnership
+	}
+	if profile.Delivery == DeliveryApplicationOwned && !sourceOwnership {
+		return Result{}, errors.New("application-owned delivery requires source ownership")
+	}
+	if profile.Family == FamilyLibrary && sourceOwnership {
+		return Result{}, errors.New("plain Go libraries do not use the Goravel source installer")
+	}
+	components, componentErr := ResolveComponents(profile.Family, options.Components, options.ComponentsSelected)
+	if componentErr != nil {
+		return Result{}, componentErr
+	}
+	native, nativeErr := NativeContracts(options.Native)
+	if nativeErr != nil {
+		return Result{}, nativeErr
+	}
+	if profile.Family == FamilyLibrary && len(native) > 0 {
+		return Result{}, errors.New("embedded plain Go libraries cannot declare mandatory Goravel contracts")
+	}
+	published := append([]string(nil), publicationGroups...)
+	if options.PublishSelected {
+		var groupErr error
+		published, groupErr = normalizePublication(options.PublishGroups)
+		if groupErr != nil {
+			return Result{}, groupErr
+		}
+		if profile.Family == FamilyLibrary && len(published) > 0 {
+			return Result{}, errors.New("embedded libraries cannot publish Goravel resources")
+		}
+	}
+	if profile.Family == FamilyLibrary {
+		published = []string{}
+	}
+	selected := Result{Components: components}
+	if profile.Delivery == DeliveryEmbedded {
+		if options.PublishSelected && len(published) > 0 {
+			return Result{}, errors.New("embedded delivery does not publish application files; use hybrid")
+		}
+		published = []string{}
+	}
+	if !hasComponent(selected, "database") {
+		if options.WithMigrations {
+			return Result{}, errors.New("migration registration requires the database component")
+		}
+		kept := []string{}
+		for _, group := range published {
+			if group == "migrations" {
+				if options.PublishSelected {
+					return Result{}, errors.New("publishing migrations requires the database component")
+				}
+				continue
+			}
+			kept = append(kept, group)
+		}
+		published = kept
+	}
+
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
 	}
@@ -157,8 +239,31 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	result := Result{AllowSourceOwnership: sourceOwnership, Components: components, PublishGroups: published, Native: native, Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	if profile.Family == FamilyLibrary && profile.Delivery == DeliveryEmbedded {
+		result.Provider = ""
+		if options.InPlace {
+			return Result{}, errors.New("library/embedded generation requires --output; in-place conversion of a framework template is unsafe")
+		}
+		library, err := libraryFiles(root, result)
+		if err != nil {
+			return Result{}, err
+		}
+		for _, item := range library {
+			result.Files = append(result.Files, item.name)
+		}
+		if !options.DryRun {
+			if err := publish(output, library); err != nil {
+				return Result{}, err
+			}
+		}
+		return result, nil
+	}
 	files, err := collect(root, config, result)
+	if err != nil {
+		return Result{}, err
+	}
+	files, err = applyProfile(root, &config, files, result)
 	if err != nil {
 		return Result{}, err
 	}
@@ -242,6 +347,11 @@ func readManifest(root *os.Root) (manifest, error) {
 }
 
 func collect(root *os.Root, config manifest, result Result) ([]file, error) {
+	// A nil selection is the historical default; a non-nil empty slice means
+	// publishing was explicitly disabled. Generate always supplies a selection.
+	if result.PublishGroups == nil {
+		result.PublishGroups = append([]string(nil), publicationGroups...)
+	}
 	files := []file{}
 	seen := map[string]bool{}
 	metadataFound := false
@@ -314,11 +424,38 @@ func collect(root *os.Root, config manifest, result Result) ([]file, error) {
 				text := transform(string(data), config.Source, result)
 				data = []byte(text)
 			}
+			if destination == "package.gorazana.json" {
+				var declaration map[string]any
+				if err := json.Unmarshal(data, &declaration); err != nil {
+					return fmt.Errorf("package declaration: %w", err)
+				}
+				declaration["capabilities"] = result.Native
+				declaration["publish_groups"] = result.PublishGroups
+				data, err = json.MarshalIndent(declaration, "", "  ")
+				if err != nil {
+					return err
+				}
+				data = append(data, '\n')
+			}
 			if path.Base(destination) == "go.mod" {
 				data = []byte(fixLocalRequirement(string(data), result.Module))
+				module, parseErr := modfile.Parse(destination, data, nil)
+				if parseErr != nil {
+					return fmt.Errorf("generated module %s: %w", destination, parseErr)
+				}
+				module.SortBlocks()
+				module.Cleanup()
+				data, err = module.Format()
+				if err != nil {
+					return err
+				}
 			}
 			if destination == "internal/metadata/metadata.go" {
 				data, err = setMigrations(data, result.WithMigrations)
+				if err != nil {
+					return err
+				}
+				data, err = setPublication(data, result.PublishGroups)
 				if err != nil {
 					return err
 				}
@@ -368,7 +505,7 @@ func transform(text string, source identity, result Result) string {
 		pieces[i] = out.String()
 	}
 	text = strings.Join(pieces, result.Module)
-	return strings.NewReplacer("{{REPOSITORY}}", RepositoryName(result.Module), "{{MODULE}}", result.Module, "{{PACKAGE}}", result.Package, "{{PROVIDER}}", result.Provider, "{{DESCRIPTION}}", result.Description, "{{AUTHOR}}", result.Author, "{{MIGRATIONS}}", strconv.FormatBool(result.WithMigrations)).Replace(text)
+	return strings.NewReplacer("{{REPOSITORY}}", RepositoryName(result.Module), "{{MODULE}}", result.Module, "{{PACKAGE}}", result.Package, "{{PROVIDER}}", result.Provider, "{{DESCRIPTION}}", result.Description, "{{AUTHOR}}", result.Author, "{{MIGRATIONS}}", strconv.FormatBool(result.WithMigrations), "{{FAMILY}}", string(result.Family), "{{DELIVERY}}", string(result.Delivery)).Replace(text)
 }
 
 // RepositoryName derives a display name from a module path. A GitHub repository
@@ -733,7 +870,7 @@ func providerName(name string) string {
 func excluded(name string) bool {
 	for _, part := range strings.Split(name, "/") {
 		switch part {
-		case ".git", ".hg", ".svn", ".superpowers", ".cache", ".gocache", ".gomodcache", "node_modules", "vendor", "build", "dist", "coverage", ".DS_Store":
+		case ".git", ".hg", ".svn", ".superpowers", ".cache", ".gocache", ".gomodcache", "node_modules", "vendor", "build", "dist", "coverage", ".DS_Store", "__pycache__", ".gorazana":
 			return true
 		}
 	}

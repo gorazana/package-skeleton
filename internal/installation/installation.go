@@ -9,7 +9,7 @@ import (
 	packagepaths "github.com/goravel/framework/packages/paths"
 	"github.com/goravel/framework/support"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // Host describes publication targets in the consuming application. Construction

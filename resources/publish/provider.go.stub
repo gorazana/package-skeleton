@@ -2,7 +2,7 @@ package providers
 
 import (
 	"github.com/goravel/framework/contracts/foundation"
-	skeleton "github.com/elcomware/goravel-package-skeleton"
+	skeleton "github.com/gorazana/package-skeleton"
 )
 
 // SkeletonServiceProvider is owned by this application. Its promoted Boot and

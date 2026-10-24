@@ -6,8 +6,8 @@ import (
 
 	"github.com/goravel/framework/contracts/http"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
-	"github.com/elcomware/goravel-package-skeleton/workbench/app/services"
+	packageapi "github.com/gorazana/package-skeleton"
+	"github.com/gorazana/package-skeleton/workbench/app/services"
 )
 
 // SkeletonController receives the application service registered by its

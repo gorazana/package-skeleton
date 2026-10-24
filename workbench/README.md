@@ -53,7 +53,7 @@ Paths below are relative to `workbench/`.
 A request follows the route, controller, `GreetingService`, application facade, and package facade into Goravel's container. To use the package elsewhere in this application:
 
 ```go
-import "github.com/elcomware/goravel-package-skeleton/workbench/app/facades"
+import "github.com/gorazana/package-skeleton/workbench/app/facades"
 
 message, err := facades.Skeleton().Greet("Ada")
 ```
@@ -88,7 +88,7 @@ This creates `skeleton_records` in the local SQLite database. The package model 
 ```go
 import (
     "github.com/goravel/framework/facades"
-    "github.com/elcomware/goravel-package-skeleton/workbench/app/models"
+    "github.com/gorazana/package-skeleton/workbench/app/models"
 )
 
 record := models.SkeletonRecord{Name: "Ada"}

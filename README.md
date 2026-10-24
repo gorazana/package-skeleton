@@ -1,163 +1,104 @@
-# Goravel Package Skeleton
+# Gorazana Package Skeleton
 
-Build native Goravel packages with a service provider, container binding, facade, configurable defaults, Artisan commands, and publishable resources. An included Goravel application lets you develop and test the package before releasing it.
+**A configurable package studio for native Goravel packages and independent Go libraries.**
 
-**Requirements:** Go 1.25+ and Git. The framework baseline is Goravel 1.18, with the official Gin and SQLite adapters in the workbench.
+Choose a package family, optional components, native framework contracts and source-ownership policy. Preview the result, then generate a real package with its own tests, a consuming workbench where appropriate, and GitHub verification and release workflows.
 
-## Create a package
+Requires **Go 1.25+**. Framework packages target **Goravel 1.18**; the workbench uses the official Gin and SQLite adapters. Verification shortcuts also require Bash, Python 3, Git and a C compiler for race/SQLite checks. Plain libraries have no Goravel runtime dependency.
 
-### 1. Get the template
-
-Clone it into the directory you want to use for your package:
+## Start the package studio
 
 ```sh
-git clone https://github.com/elcomware/goravel-package-skeleton.git goravel-example
-cd goravel-example
-```
-
-Change the final `goravel-example` to your preferred directory name. You can also choose [Use this template](https://github.com/elcomware/goravel-package-skeleton/generate) on GitHub, create your own repository, and clone that repository instead.
-
-### 2. Run the initializer
-
-```sh
+git clone https://github.com/gorazana/package-skeleton.git my-package
+cd my-package
 go run ./cmd/configure
 ```
 
-**No flags are required.** The initializer asks one question at a time:
+In an interactive terminal this opens a keyboard-driven form: identity fields, searchable selections and checkboxes, component and publishing choices, followed by a validated review. Use arrows/Tab to navigate, Space to toggle checkboxes, and Ctrl-C to cancel. No generation occurs before confirmation. The default final action is cancellation.
 
-```text
-GitHub username or organization: acme
-Repository name [goravel-example]:
-Go package identifier [example]:
-Description [A configurable native Goravel package.]:
-Author [Package contributors]:
-Enable example migrations by default? [y/N]:
+`--ui=plain` provides the complete line-oriented form; `--accessible` also chooses that presenter. `NO_COLOR=1` or `--no-color` removes colour without disabling keyboard navigation. CI and redirected streams do not receive cursor animation. Existing line-oriented scripted transcripts remain compatible in automatic mode; use explicit `--yes` flags and JSON for new automation.
+
+The wizard can configure a clone in place or create a new directory. In-place configuration keeps Git history and unrelated files, removes template-authoring tools, and leaves the directory name unchanged. A pure library is generated into a new directory to avoid destructive conversion of a framework checkout.
+
+## Families are presets, not rigid templates
+
+| Family | Default optional examples | Runtime foundation |
+| --- | --- | --- |
+| `framework` | HTTP, database, business command | Native provider, contracts, facade, setup and workbench |
+| `domain` | HTTP, database, business command | Same foundation for domain-owned services |
+| `admin` | HTTP, database, business command | Backend foundation with frontend extension points |
+| `api` | HTTP and business command | No database component by default |
+| `adapter` | None | Lean native service integration |
+| `tool` | Business command | No package HTTP/database component by default |
+| `library` | None | Independent Go module, no framework/workbench |
+
+Use `--components http,database,commands` or any subset; `--components none` omits all business examples. Lifecycle commands are separate from the optional greeting command. These presets do not implement the business functionality of Media, Billing, Defender or other future packages. The admin preset does **not** install a finished Vue/Inertia UI: `resources/frontend` and the frontend guides are extension points.
+
+## Delivery and ownership
+
+**Embedded:** the application consumes the Go dependency; no resources are exposed for publication. **Hybrid:** the implementation remains a dependency while selected configuration, provider, migration and stub files may be published. **Application-owned:** native installation adopts the runtime source into a new local Go module, normally `modules/<package>`, and records an explicit host `go.mod` replacement. Imports remain valid, and `go get` cannot silently overwrite that local copy.
+
+The six framework families support all three modes. Plain Go libraries use embedded delivery. Authors may separately allow source adoption in an embedded or hybrid package with `--allow-source-ownership`; source ownership is mandatory for application-owned delivery. Copyright and licence terms remain in force; ownership here means responsibility for maintaining source.
+
+```sh
+# A database-free API package with selective publishing and native host services.
+go run ./cmd/configure --yes --owner gorazana --name webhooks \
+  --family api --delivery hybrid --components http,commands \
+  --native config,log,cache --publish config,stubs \
+  --allow-source-ownership --output ../webhooks --dry-run
+
+# Remove --dry-run to create the reviewed package. The destination must not exist.
+# A standalone library:
+go run ./cmd/configure --yes --owner gorazana --name collections \
+  --family library --delivery embedded --output ../collections
 ```
 
-Enter your own GitHub owner. The module path is built from your answers: `github.com/acme/goravel-example`. Press Enter to accept any suggested value. Changing the repository name updates the suggested Go identifier; you can also choose that identifier yourself.
+`--with-migrations` controls registration of the example migration, **not execution**. It requires the database component. `--publish migrations` is an independent decision to allow source publication. The generated `package.gorazana.json` records the resolved family, delivery, components, native contracts and ownership policy.
 
-After showing a short summary, the initializer asks:
+## Goravel native first
 
-```text
-y configure / n cancel / e edit
-Apply changes? [y/N/e]:
-```
+Use the host's existing configuration, logging, cache, auth, authorization, ORM, storage, queue, mail, validation, routing and scheduler implementations. `--native` records validated contract requirements and native provider ordering; it does not create drivers or replace the application's services. The root `ServiceProvider.Factory` receives `foundation.Application` and typed package options for custom implementations and test doubles. Optional services should be resolved lazily at the operation boundary.
 
-Type **y** to apply, **e** to revise your answers, or **n** to cancel. Enter cancels. Nothing is written before you choose `y`.
+Package implementation lives in familiar `core/services`, `core/actions`, `core/queries`, `core/models`, `core/http`, `core/providers` and `core/console` folders, generated only where relevant. The workbench is a separate ordinary Goravel application with its own `app/`, `bootstrap/`, `config/`, `routes/` and database. The root provider and public contracts stay small.
 
-Initialization updates this directory in place: module paths, imports, package names, facade, commands, configuration, migrations, tests, and workbench. It replaces this README with your package's README and removes the one-time initializer and template files. The directory name stays as chosen when cloning.
-
-### 3. Run the example application
-
-From the package root:
+## Develop a framework package
 
 ```sh
 go run -C workbench ./cmd/workbench serve
 ```
 
-This prepares dependencies, creates the workbench environment, generates a missing application key, and starts Goravel with Air live reload. Existing settings and keys are preserved. Open [http://127.0.0.1:3000/example?name=Ada](http://127.0.0.1:3000/example?name=Ada) to see:
+The command prepares missing environment settings and the application key, preserves existing values, and starts Air live reload. The application greeting is at `http://127.0.0.1:3000/<package>?name=Ada`. `serve --no-watch` builds and runs once. `setup` prepares without starting. Workbench/tooling modules are excluded from the consumer's Go module archive.
 
-```json
-{"message":"Hello, Ada!"}
-```
-
-The route uses your Go identifier: `example` gives `/example`. Save package or workbench changes, wait for the rebuild, then refresh the browser. Air is prepared automatically. Stop with Ctrl-C. Use `setup` to prepare without starting, or `serve --no-watch` to build and run once.
-
-## Optional initializer flags
-
-Flags can prefill the questions; you can still edit the answers:
+A consumer installs through native Goravel:
 
 ```sh
-go run ./cmd/configure --owner acme --name goravel-example
+go run . artisan package:install github.com/gorazana/example@v0.1.0
+# Commands below exist only when the author permits the corresponding capability.
+go run . artisan example:publish --interactive
+go run . artisan example:publish --tag=config --dry-run --json
+go run . artisan example:adopt --dry-run --json
 ```
 
-For scripts, add `--yes` to apply without questions:
+The publish wrapper adds preview, ownership hashes, conflict detection and a recoverable source transaction to Goravel's native resource paths and registration modifiers. Updates preserve user edits; `--force` is an explicit overwrite. Source adoption refuses existing unrelated destinations. Installation, publication and uninstall never execute database migrations or delete adopted source. Read [publishing and ownership](docs/PUBLISHING.md) before automating maintenance.
+
+## Verify and release
 
 ```sh
-go run ./cmd/configure --yes --owner acme --name goravel-example
+bash scripts/ci/verify.sh       # full portable acceptance entry point
+make verify                    # package formatting, vet, race and native integration
+make -C workbench verify        # consuming application + real live reload
 ```
 
-Use your own owner in place of `acme`. Optional flags include `--package`, `--description`, `--author`, and `--with-migrations`. `--module` supports a custom module host or a `/v2` suffix instead of `--owner` and `--name`. `--output ../another-directory` creates a separate package when needed; the default is in place. Add `--dry-run` to preview without writing, or run `go run ./cmd/configure --help` for all options. Terminal colors respect `NO_COLOR`.
+The skeleton's test suite generates all **19 supported family/delivery combinations**, compiles their real modules and consumers, and exercises representative installation/ownership flows. It also tests generated `/v2` imports, module ZIP distribution, overwrite protection, rollback and real-terminal interaction.
 
-For compatibility, a complete `--module` + `--package` + `--in-place` or `--output` command also runs without questions. Add `--interactive` to review those values in the wizard.
+Every generated profile includes GitHub issue/PR forms, contributor/security/support guidance, Dependabot, categorized release notes, CI and a manually confirmed semantic release workflow. Public repositories can use the hosted matrix; private hosted runs require `ENABLE_HOSTED_CI=true`. Persistent self-hosted runners accept trusted push/manual events only. Configure runner labels and release readiness explicitly; generation does not administer GitHub settings or create repositories.
 
-## What you build
+A release verifies the exact source before the publication job obtains write permission. Existing version tags are immutable. Go `/v2` module paths require matching major versions. See [CI and releases](docs/CI_RELEASE_RUNBOOK.md) and [release conventions](docs/RELEASING.md).
 
-For `goravel-example` with the identifier `example`:
-
-| Part | Generated identity |
-| --- | --- |
-| Go module | `github.com/acme/goravel-example` |
-| Provider | `example.ServiceProvider` |
-| Facade | `facades.Example()` |
-| Configuration | `example.*` and `config/example.go` |
-| Artisan commands | `example:greet` and `example:publish` |
-| Published provider | `app/providers/example_service_provider.go` |
-| Published stubs | `stubs/example/` |
-| Example migration and model | `CreateExampleRecords` and `ExampleRecord` |
-
-After the provider is registered, application code can use the package facade:
-
-```go
-import "github.com/acme/goravel-example/facades"
-
-message, err := facades.Example().Greet("Ada")
-```
-
-The workbench demonstrates the full application flow: route → controller → application service → `app/facades` wrapper → package facade → Goravel container. Its ORM model is exercised against SQLite after the example migration.
-
-## Project layout
-
-Build package features in `core/`. The workbench and consuming applications keep their normal `app/` directories. Keep the root provider and public API small; the workbench is a separate consuming application. [Package architecture](docs/ARCHITECTURE.md) explains where models, actions, queries, HTTP components, frontend resources, and tests belong, and where each is registered.
-
-| Location | Purpose |
-| --- | --- |
-| `core/services/`, `config/`, `contracts/` | Package behavior and configurable public API |
-| `core/providers/`, `facades/`, `core/console/commands/` | Native Goravel integration |
-| `core/models/`, `core/actions/`, `core/queries/` | Package persistence and use cases |
-| `core/http/`, `routes/` | Package controllers, requests, responses, middleware, and opt-in routes |
-| `package.go`, `service_provider.go` | Thin public API and native installation entry |
-| `database/`, `resources/`, `setup/`, `internal/` | Migrations, publishable files, installation, and private implementation |
-| `workbench/` | Consuming Goravel app, application examples, development command, and its tests and CI script |
-| `tests/unit/`, `tests/feature/`, `tests/e2e/` | Package behavior, native integration, and installation/publishing against a consuming app |
-| `cmd/configure/`, `template.json`, `tests/generation/` | Template authoring; removed during initialization |
-| `.github/workflows/` | GitHub Actions entry point; delegates workbench checks to `workbench/ci/verify.sh` |
-
-Package configuration merges per key with application values. Published stubs take precedence per file; missing files use the bundled default. Published providers and migrations are selected through native source registration. See [publishing and overrides](docs/PUBLISHING.md) for commands and behavior.
-
-## Test and publish
-
-The package and workbench have separate verification commands:
-
-```sh
-make verify
-make -C workbench verify
-```
-
-Make and Bash are needed for these shortcuts; [Testing](docs/TESTING.md) includes direct Go commands. Race tests also need a supported C toolchain. These checks run locally without GitHub Actions. The optional hosted workflow covers Linux, macOS, and Windows; private repositories opt in with `ENABLE_HOSTED_CI=true`.
-
-Installing a generated package into an application excludes its workbench and Air tool module. The normal Go source download still includes package tests, documentation, and native installation/publication assets. [Distribution checks](docs/RELEASING.md#what-a-consuming-application-receives) verify the actual module ZIP and a fresh Goravel installation.
-
-If you cloned the upstream skeleton directly, create your own GitHub repository and point `origin` to it before pushing:
-
-```sh
-git remote set-url origin https://github.com/acme/goravel-example.git
-git add .
-git commit -m "Initialize package"
-git push -u origin HEAD
-```
-
-Replace `acme/goravel-example` with your repository. A repository created with **Use this template** already has its own remote. The initializer leaves Git configuration and history untouched.
+If you cloned this repository rather than using GitHub's template button, point `origin` at your own repository before pushing. The generator intentionally does not change Git remotes.
 
 ## Guides
 
-- [Upgrading from the previous layout](docs/UPGRADING.md)
-- [Package architecture and registration](docs/ARCHITECTURE.md)
-- [Workbench application](workbench/README.md)
-- [Frontend packages: views, templ, and Inertia](docs/FRONTEND.md)
-- [Configuration and service replacement](docs/CONFIGURATION.md)
-- [Installation, publishing, and application overrides](docs/PUBLISHING.md)
-- [Extending the package](docs/EXTENDING.md)
-- [Testing](docs/TESTING.md) · [Releasing](docs/RELEASING.md)
+[Architecture](docs/ARCHITECTURE.md) · [Configuration and replacement services](docs/CONFIGURATION.md) · [Native contracts](docs/NATIVE_GORAVEL_CAPABILITIES.md) · [Terminal experience](docs/TERMINAL.md) · [Publishing and ownership](docs/PUBLISHING.md) · [Workbench](workbench/README.md) · [Frontend extension points](docs/FRONTEND.md) · [Testing](docs/TESTING.md) · [Release evidence](docs/VERIFICATION.md)
 
-[MIT license](LICENSE).
+Gorazana is independent of the Goravel maintainers. [MIT licence](LICENSE).

@@ -1,6 +1,6 @@
 package main
 
-import "github.com/elcomware/goravel-package-skeleton/workbench/bootstrap"
+import "github.com/gorazana/package-skeleton/workbench/bootstrap"
 
 func main() {
 	app := bootstrap.Boot()

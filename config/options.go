@@ -13,7 +13,7 @@ import (
 	contractsconfig "github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/http"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // Options is the resolved configuration snapshot for one service instance.
@@ -116,6 +116,9 @@ var routeSegment = regexp.MustCompile(`^[A-Za-z0-9._~-]+$`)
 // routes are disabled. It does not read stubs, parse templates, open a database,
 // or check that a router or resource file exists. Options is not modified.
 func (o Options) Validate() error {
+	if o.RoutesEnabled && !metadata.WithHTTP {
+		return fmt.Errorf("%s HTTP component was not included by the package author", metadata.Name)
+	}
 	if !commandPrefix.MatchString(o.CommandPrefix) {
 		return fmt.Errorf("%s.commands.prefix must start with a lowercase letter and contain only lowercase letters, digits, hyphens or underscores", metadata.Name)
 	}

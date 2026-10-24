@@ -15,7 +15,7 @@ import (
 	"github.com/goravel/framework/packages/match"
 	"github.com/goravel/framework/packages/modify"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 type providerEmbedding uint8

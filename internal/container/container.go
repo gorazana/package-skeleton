@@ -7,8 +7,8 @@ import (
 
 	"github.com/goravel/framework/contracts/foundation"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 const Binding = metadata.Binding

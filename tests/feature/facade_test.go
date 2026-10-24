@@ -8,9 +8,9 @@ import (
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	"github.com/elcomware/goravel-package-skeleton/facades"
+	packageapi "github.com/gorazana/package-skeleton"
+	"github.com/gorazana/package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/facades"
 )
 
 type greeting struct{ prefix string }

@@ -4,10 +4,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func TestNativeSetupCommand(t *testing.T) {
@@ -42,6 +43,9 @@ func TestNativeSetupCommand(t *testing.T) {
 	})
 	t.Run("native install and uninstall", func(t *testing.T) {
 		_, root := fixture(t, "modern")
+		if metadata.Delivery == "application-owned" {
+			write(t, filepath.Join(root, "go.mod"), "module "+hostModule+"\n\ngo 1.25.0\nrequire "+metadata.Module+" "+localPackageVersion()+"\nreplace "+metadata.Module+" => "+strconv.Quote(filepath.ToSlash(repository))+"\n")
+		}
 		for _, action := range []string{"install", "install", "uninstall"} {
 			cmd := exec.Command(binary, action, "--main-path="+hostModule)
 			cmd.Dir = root

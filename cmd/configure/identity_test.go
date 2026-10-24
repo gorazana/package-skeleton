@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 func TestOwnerIsRequiredAndValidatedBeforeDerivingTheModule(t *testing.T) {

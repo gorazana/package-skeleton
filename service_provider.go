@@ -4,7 +4,7 @@ import (
 	"github.com/goravel/framework/contracts/binding"
 	"github.com/goravel/framework/contracts/foundation"
 
-	packageproviders "github.com/elcomware/goravel-package-skeleton/core/providers"
+	packageproviders "github.com/gorazana/package-skeleton/core/providers"
 )
 
 // ServiceProvider is the native registration entry point. A defined root type

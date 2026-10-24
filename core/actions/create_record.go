@@ -7,8 +7,8 @@ import (
 
 	"github.com/goravel/framework/contracts/database/orm"
 
-	packagemodels "github.com/elcomware/goravel-package-skeleton/core/models"
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	packagemodels "github.com/gorazana/package-skeleton/core/models"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // CreateRecord demonstrates an optional persistence action. The host supplies a
