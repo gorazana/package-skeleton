@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "mode": "atomic",
+  "scope": "workbench",
+  "measured_percent": 75.2,
+  "minimum_percent": 74.2,
+  "allowed_drop_pp": 1,
+  "definition": "one Go module with -coverpkg=./...; nested modules excluded"
+}
