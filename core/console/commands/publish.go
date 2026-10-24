@@ -71,8 +71,9 @@ func (*Publish) Extend() command.Extend {
 // rebuild; Handle does not execute migrations.
 func (c *Publish) Handle(ctx console.Context) error {
 	tags, err := publicationTags(ctx.Option("tag"), c.withMigrations)
-	if err != nil {
-		return err
+	if err != nil { return err }
+	for _, tag := range tags {
+		if !metadata.CanPublish(tag) { return fmt.Errorf("publication group %s was not enabled by the package author",tag) }
 	}
 	if c.artisan == nil {
 		return fmt.Errorf("Goravel Artisan is unavailable")
@@ -159,10 +160,11 @@ func publicationTags(tag string, withMigrations bool) ([]string, error) {
 	}
 	if tag == "all" {
 		tags := []string{"config", "provider", "stubs"}
-		if withMigrations {
-			tags = append(tags, "migrations")
-		}
-		return tags, nil
+		if withMigrations { tags = append(tags, "migrations") }
+		available := make([]string,0,len(tags))
+		for _,tag := range tags { if metadata.CanPublish(tag) { available=append(available,tag) } }
+		if len(available)==0 {return nil,fmt.Errorf("no publishable resource groups enabled for this package")}
+		return available,nil
 	}
 	switch tag {
 	case "config", "provider", "stubs", "migrations":
