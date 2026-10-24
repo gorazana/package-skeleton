@@ -61,8 +61,10 @@ func TestCoverageToolkitRunsInsideGeneratedPackages(t *testing.T) {
 	if testing.Short() {
 		t.Skip("runs the complete coverage toolkit in generated packages")
 	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		t.Skip("python3 is required by the coverage toolkit")
+	for _, tool := range []string{"python3", "make", "bash"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is required by the coverage toolkit: %v", tool, err)
+		}
 	}
 	for _, tc := range []struct {
 		name        string
@@ -135,8 +137,10 @@ func TestCoverageToolkitRunsInsideGeneratedPackages(t *testing.T) {
 // evidence must be listed for cleanup; otherwise a freshly cloned package
 // would silently inherit the skeleton's baseline.
 func TestInPlaceConfigurationDropsSkeletonCoverageEvidence(t *testing.T) {
-	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("git is required to export a pristine template copy")
+	for _, tool := range []string{"git", "bash", "tar", "xargs"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is required to export a pristine template copy: %v", tool, err)
+		}
 	}
 	copy := filepath.Join(t.TempDir(), "my-package")
 	if err := os.Mkdir(copy, 0o755); err != nil {
