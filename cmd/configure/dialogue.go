@@ -85,13 +85,6 @@ func (d dialogue) readLine() (string, error) {
 	}
 }
 
-func interactiveColors(input io.Reader, output io.Writer) bool {
-	if _, disabled := os.LookupEnv("NO_COLOR"); disabled || os.Getenv("TERM") == "dumb" {
-		return false
-	}
-	return characterDevice(input) && characterDevice(output)
-}
-
 func characterDevice(value any) bool {
 	file, ok := value.(*os.File)
 	if !ok {
