@@ -171,3 +171,27 @@ go run ./cmd/configure --yes --owner gorazana --name media --family framework --
 ```
 
 Package families: `library`, `framework`, `api`, `admin`, `domain`, `adapter`, `tool`. Delivery modes: `embedded`, `hybrid`, `application-owned`. Read [universal package architecture](docs/UNIVERSAL_PACKAGE_ARCHITECTURE.md) for the distinct resource, ownership and lifecycle requirements. Migrations, provider publishing, stubs, host source export, frontend adapters and updates must remain separate choices, and no unsupported combination should be treated as shipped.
+
+## Author-configurable publication groups and native requirements
+
+The generator accepts independent choices for framework contracts and resources that a consumer can publish. Selection is a package-author decision; it does not install a second caching, logging or authentication implementation.
+
+```bash
+go run ./cmd/configure --yes \
+  --owner gorazana --name media --package media \
+  --family framework --delivery hybrid \
+  --native log,cache,orm,storage,queue \
+  --publish config,provider,stubs,migrations \
+  --with-migrations \
+  --output ../media --dry-run
+```
+
+Use `--publish none` for no native publishing groups. The options `--with-migrations` and `--publish migrations` are distinct: one controls bundled default migration integration, and the other permits users to publish migration source. Publishing **never runs migrations**.
+
+New output includes `package.gorazana.json` to declare family, delivery mode, native contract needs, and author-selected publication groups. Existing Goravel integration is preserved, including optional host-owned provider factories. The currently working output families are `framework/hybrid` and the minimal `library/embedded`; other profiles remain blocked until implemented and proven against real consumer applications.
+
+## GitHub lifecycle
+
+Generated packages include documentation, contribution and security policies, GitHub issue/PR templates, Dependabot configuration, opt-in CI and a manual gated release workflow. Release automation is **disabled** until the package repository has a trusted runner, successful acceptance results and `RELEASE_READY=true`.
+
+See [CI and publishing runbook](docs/CI_RELEASE_RUNBOOK.md), [native Goravel capability integration](docs/NATIVE_GORAVEL_CAPABILITIES.md), and [universal package architecture](docs/UNIVERSAL_PACKAGE_ARCHITECTURE.md).
