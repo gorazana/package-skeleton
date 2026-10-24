@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -463,7 +462,7 @@ func TestSnapshotIsReadOnlyAndConfined(t *testing.T) {
 	if err != nil || image.Exists {
 		t.Fatalf("absent file: %+v %v", image, err)
 	}
-	if err := syscall.Mkfifo(filepath.Join(root, "pipe"), 0o644); err != nil {
+	if err := makeFIFO(filepath.Join(root, "pipe")); err != nil {
 		t.Skip(err)
 	}
 	if _, err := Snapshot(root, "pipe"); err == nil {

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
-	"syscall"
 	"testing"
 )
 
@@ -431,7 +430,7 @@ func TestInPlaceCleanupNeverDeletesNestedRepositoriesOrSpecialFiles(t *testing.T
 				// A clone dropped inside a template-only directory keeps its history.
 				write(t, filepath.Join(source, "docs", "research", "notes", ".git", "HEAD"), "ref: refs/heads/main\n")
 			case "named pipe":
-				if err := syscall.Mkfifo(filepath.Join(source, "docs", "research", "pipe"), 0o644); err != nil {
+				if err := makeFIFO(filepath.Join(source, "docs", "research", "pipe")); err != nil {
 					t.Skip(err)
 				}
 			}

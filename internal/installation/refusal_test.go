@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/goravel/framework/packages"
@@ -125,7 +124,7 @@ func TestAdoptionExportLimitsAndExclusions(t *testing.T) {
 			}
 		}
 	}
-	if err := syscall.Mkfifo(filepath.Join(source, "core", "pipe"), 0o644); err == nil {
+	if err := makeFIFO(filepath.Join(source, "core", "pipe")); err == nil {
 		_, err := host.PrepareAdoption(installation.AdoptionOptions{Source: source})
 		expectError(t, err, "regular files")
 		os.Remove(filepath.Join(source, "core", "pipe"))

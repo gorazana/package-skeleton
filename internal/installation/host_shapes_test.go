@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 
 	"github.com/gorazana/package-skeleton/internal/installation"
@@ -98,7 +97,7 @@ func TestSetupRefusesUnsafePathsAndUnknownApplications(t *testing.T) {
 		t.Fatalf("symlinked bootstrap: %v", err)
 	}
 	host, root = fixture(t, "modern")
-	if err := syscall.Mkfifo(filepath.Join(root, "bootstrap", "migrations.go"), 0o644); err == nil {
+	if err := makeFIFO(filepath.Join(root, "bootstrap", "migrations.go")); err == nil {
 		if err := host.Sync(false); err == nil || !strings.Contains(err.Error(), "regular source file") {
 			t.Fatalf("named pipe source: %v", err)
 		}
