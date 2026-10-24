@@ -160,7 +160,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 				return err
 			}
 		} else {
-			owner, err := p.WithHint("Step 1 of 4 · Name your package.\n" + ownerHint).Input(ctx, "Your GitHub account or organization", state.owner, validateOwner)
+			owner, err := p.WithHint("Step 1 of 4 · Name your package.\n"+ownerHint).Input(ctx, "Your GitHub account or organization", state.owner, validateOwner)
 			if err != nil {
 				return err
 			}
