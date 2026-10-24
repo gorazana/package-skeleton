@@ -1,0 +1,90 @@
+name: Publish verified package
+
+# Manual and gated. Never publish on a PR, merge, or pushed tag.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact new semantic version (v1.2.3)"
+        type: string
+        required: true
+      confirmation:
+        description: "Type RELEASE to confirm tagging and publishing"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-package
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: vars.RELEASE_READY == 'true' && vars.ENABLE_SELF_HOSTED_CI == 'true'
+    runs-on: [self-hosted, linux, x64, gorazana]
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      GOTOOLCHAIN: local
+      GOWORK: 'off'
+      GH_TOKEN: ${{ github.token }}
+      PACKAGE_VERSION: ${{ inputs.version }}
+      CONFIRM: ${{ inputs.confirmation }}
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Verify release intent and identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/main" ]] || { echo 'Dispatch releases from main only.' >&2; exit 1; }
+          [[ "$CONFIRM" == "RELEASE" ]] || { echo 'Explicit RELEASE confirmation required.' >&2; exit 1; }
+          [[ "$PACKAGE_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+            echo 'Use a stable vMAJOR.MINOR.PATCH tag.' >&2; exit 1;
+          }
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || exit 1
+          if git show-ref --tags --verify --quiet "refs/tags/$PACKAGE_VERSION"; then
+            echo 'Version tag already exists; refusing modification.' >&2
+            exit 1
+          fi
+          if gh release view "$PACKAGE_VERSION" >/dev/null 2>&1; then
+            echo 'Release already exists.' >&2
+            exit 1
+          fi
+      - name: Verify source, migrations, generator and workbench
+        shell: bash
+        run: bash scripts/ci/verify-release.sh
+      - name: Confirm package is ready for publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git grep -n 'replace .*=> .*\.\./' -- 'go.mod'; then
+            echo 'Root module includes a local replace directive.' >&2
+            exit 1
+          fi
+          git diff --quiet && git diff --cached --quiet || {
+            echo 'Verification changed tracked files.' >&2
+            exit 1
+          }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+      - name: Create release tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          git tag -a "$PACKAGE_VERSION" -m "Gorazana release $PACKAGE_VERSION"
+          git push origin "refs/tags/$PACKAGE_VERSION"
+      - name: Publish release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$PACKAGE_VERSION" \
+            --verify-tag \
+            --title "$PACKAGE_VERSION" \
+            --generate-notes
