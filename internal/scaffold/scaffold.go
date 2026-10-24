@@ -31,6 +31,7 @@ import (
 // Otherwise Output must be a new directory outside the template source whose
 // parent already exists. InPlace and Output are mutually exclusive.
 type Options struct {
+	Profile        Profile
 	Module         string
 	Package        string
 	Output         string
@@ -44,6 +45,8 @@ type Options struct {
 // Result describes either the generated package or a validated dry run.
 // It deliberately makes no claim that dependencies or tests were executed.
 type Result struct {
+	Family         PackageFamily `json:"family"`
+	Delivery       DeliveryMode `json:"delivery"`
 	Module         string   `json:"module"`
 	Package        string   `json:"package"`
 	Output         string   `json:"output"`
@@ -97,6 +100,9 @@ var reference = regexp.MustCompile("(?:https?://|ssh://|git@|[A-Za-z0-9.-]+\\.[A
 // It stages the complete result, then either exclusively creates Output or
 // rewrites the selected source files in place with rollback on ordinary errors.
 func Generate(source string, options Options) (Result, error) {
+	profile, err := options.Profile.Normalize()
+	if err != nil { return Result{}, err }
+	if err := profile.Active(); err != nil { return Result{}, err }
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
 	}
@@ -157,7 +163,7 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	result := Result{Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
 	files, err := collect(root, config, result)
 	if err != nil {
 		return Result{}, err
