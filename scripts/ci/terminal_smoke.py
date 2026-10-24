@@ -169,7 +169,14 @@ def main():
     with tempfile.TemporaryDirectory(prefix='gorazana-terminal-') as temporary:
         folder=Path(temporary)
         binary=folder/'configure'
-        subprocess.run([os.environ.get('GO','go'),'build','-mod=readonly','-o',str(binary),'./cmd/configure'],cwd=ROOT,check=True)
+        build=[os.environ.get('GO','go'),'build','-mod=readonly']
+        coverage=os.environ.get('GORAZANA_INTEGRATION_COVERDIR')
+        if coverage:
+            # The coverage runner records what the real binary executed in a
+            # pseudo-terminal; the sessions inherit GOCOVERDIR from the environment.
+            build+=['-cover','-covermode=atomic','-coverpkg=./...']
+            os.environ['GOCOVERDIR']=coverage
+        subprocess.run(build+['-o',str(binary),'./cmd/configure'],cwd=ROOT,check=True)
         run(binary,folder/'cancelled-monochrome',True,True)
         run(binary,folder/'cancelled-colour',False,False)
 

@@ -32,6 +32,7 @@ echo "==> Unit and feature tests with coverage (-count=1, timeout $TIMEOUT)"
 "$GO_BIN" test -count=1 -timeout="$TIMEOUT" -parallel=2 -covermode=atomic -coverpkg=./... -coverprofile="$out/unit.out" ./...
 suites=(--suite "unit and feature tests (go test ./...)=passed; included")
 measurement=unit
+terminal_suite=()
 limitations=(--limitation "Nested Go modules (for example workbench/ and workbench/tools/) are separate scopes and are never added to this percentage.")
 limitations+=(--limitation "Race detection runs in make test and make verify, not in this coverage run.")
 
@@ -44,6 +45,11 @@ if [[ -d tests/e2e ]]; then
     echo "==> Consumer integration tests with process coverage"
     mkdir -p "$out/integration-raw"
     GORAZANA_INTEGRATION_COVERDIR="$PWD/$out/integration-raw" "$GO_BIN" test -tags=integration -count=1 -timeout="$TIMEOUT" ./tests/e2e
+    if [[ -f scripts/ci/terminal_smoke.py && -d cmd/configure ]] && "$PYTHON_BIN" -c 'import os, sys; sys.exit(os.name != "posix")'; then
+      echo "==> Real terminal sessions of the configure binary with process coverage"
+      GORAZANA_INTEGRATION_COVERDIR="$PWD/$out/integration-raw" "$PYTHON_BIN" scripts/ci/terminal_smoke.py
+      terminal_suite=(--suite "real pseudo-terminal sessions (scripts/ci/terminal_smoke.py)=passed; included")
+    fi
     if compgen -G "$out/integration-raw/covmeta.*" >/dev/null; then
       "$GO_BIN" tool covdata textfmt -i="$out/integration-raw" -o "$out/integration-all.out"
       # Keep only this module's statements; the temporary host application's
@@ -52,7 +58,7 @@ if [[ -d tests/e2e ]]; then
       rm -f "$out/integration-all.out"
       tail -n +2 "$out/integration.out" >> "$out/coverage.out"
       measurement=unit+integration
-      suites+=(--suite "consumer integration (tests/e2e, real setup binary and Goravel host)=passed; included")
+      suites+=(--suite "consumer integration (tests/e2e, real setup binary and Goravel host)=passed; included" ${terminal_suite[@]+"${terminal_suite[@]}"})
     else
       suites+=(--suite "consumer integration (tests/e2e)=passed; no process coverage was recorded, not included")
     fi
