@@ -1,69 +1,35 @@
-# CI, GitHub setup and publishing runbook
+# CI, GitHub configuration and releases
 
-This package skeleton includes **Go workbench CI, release workflows, Dependabot, issue and PR templates, contribution policy and security policy**. Generated framework packages inherit these files. Minimal embedded libraries receive a smaller Go-only CI and release workflow.
+## Included in every generated profile
 
-## GitHub repository setup (after creating a new repository)
+Issue forms, pull-request checklist, contribution/security/support guidance, code of conduct, a CODEOWNERS example, Dependabot, categorized release notes, portable Go verification and a gated manual release workflow. Pure libraries use the same verification/release scripts without nonexistent workbench paths. Repository settings and team memberships are never silently created by generation.
 
-1. Add repository topics such as `goravel`, `golang`, `gorazana`, and its relevant family.
-2. Set description, website, SPDX license, license expectations, and visibility deliberately. Keep incomplete work private.
-3. Enable Issues, Dependabot alerts/updates and secret scanning where available.
-4. Enable branch protection/rulesets on `main`: require PR reviews and **actual successful** checks. A skipped check is not evidence of passing tests.
-5. Use environment permissions and least-privilege workflow tokens. Do not store cloud provider secrets in source code.
-6. Register a self-hosted runner for this organization or repository with labels `self-hosted`, `linux`, `x64`, `gorazana`. The existing `elcomware` runner installations are **not** automatically transferred.
-7. Set repository Actions variable `ENABLE_SELF_HOSTED_CI=true` **only after** the runner is online.
-8. Leave `RELEASE_READY` unset/false until the package's consumer-installation and upgrade checks are green.
+## Verification
 
-## Runner requirements
+Run `bash scripts/ci/verify.sh`. It validates package identity and release helpers, checks formatting, vets and race-tests the root, runs native installation tests if present, verifies the workbench if present, runs real-terminal smoke tests in the skeleton, and checks module tidiness. It works in a new generated folder before its first Git commit.
 
-Linux x64, Git, Bash, Go 1.25+ (local toolchain), Python 3, C compiler for `-race`, and GitHub CLI (`gh`) for publishing. Use ephemeral runners or isolated workspaces, least privileges and no access to production secrets on PR jobs. Restrict self-hosted PR execution to trusted same-repository branches.
+The root skeleton tests additionally create the family/delivery matrix and check generation, publishing, adoption, distribution and major-version imports. Dependencies are checked against the committed module graph. Keep Go and C build tools available on self-hosted machines.
 
-## CI evidence levels
+Public repositories can use the hosted Go 1.25/current Linux and current Windows/macOS matrix. Private hosted execution is opt-in with `ENABLE_HOSTED_CI=true`. This does not imply hosted minutes are free. A skipped job is not successful verification.
 
-| Gate | Command / source | Status requirements |
-| --- | --- | --- |
-| Format | `gofmt -l` | Zero unformatted files |
-| Go compilation/unit/race | `go test -race -count=1 ./...` | Green |
-| Static checks | `go vet ./...` | Green |
-| Native setup & publish | `go test -tags=integration -count=1 ./tests/e2e` | Green |
-| Consuming Goravel workbench | `bash workbench/ci/verify.sh` | Green |
-| Go modules | `go mod tidy` + Git diff | No drift |
-| Generator families and delivery | profile fixture tests, real package smoke tests | Green for each advertised mode |
-| SQLite | native workbench tests | Green where applicable |
-| PostgreSQL | provisioned PostgreSQL 16, migrator/transactions tests | **Separate gated runtime; not implied by default CI** |
-| Frontend | Node/Vue/TypeScript/Vite/Playwright | **Not run for backend-only families** |
-| Windows/macOS | hosted matrix when enabled, or separate trusted runners | Not implied by Linux CI |
-| Release consumer | new clean Goravel app + tagged Go module (private repository authentication if needed) | Must pass before `RELEASE_READY=true` |
-| Security | dependency/secret alerts, review and relevant authorization tests | No unresolved critical findings |
+## Self-hosted runners
 
-Never say “all green” based on skipped jobs.
+Set `ENABLE_SELF_HOSTED_CI=true` and `SELF_HOSTED_RUNNER_LABELS` to a JSON array of the repository's actual runner labels. The generic workflow deliberately has no hardcoded Gorazana machine requirement. Only trusted push/manual events can execute on persistent self-hosted machines; external PR code must run on isolated hosted/ephemeral runners.
 
-## How to run local checks
+The skeleton has a separate repository-specific workflow for `elcomware-goravel-package-skeleton-ci`. This maintenance workflow is excluded from generated packages. Defender and Tenancy runners are unrelated and must not be changed as part of skeleton verification.
 
-```sh
-make verify
-make -C workbench verify
-bash scripts/ci/verify-release.sh
-```
+Use read-only tokens for testing and disable persisted checkout credentials. Pin action revisions, keep Dependabot updates reviewed and configure repository branch/ruleset protection through GitHub administration. Protect main and release tags, restrict bypass permissions and enable private vulnerability reporting where available.
 
-Review `go.mod` and `go.sum` after tidy, and inspect changed files before commit.
+## Release configuration
 
-## Publishing stable versions
+Set `RELEASE_READY=true` only after package acceptance. Set `RELEASE_RUNNER_LABELS` to a suitable trusted runner label array, or allow the hosted runner for public/opted-in repositories. Releases require GitHub CLI on the runner, Git, Bash, Python 3 and a supported Go/C toolchain. Do not run arbitrary PR code in a write-token job.
 
-The included `.github/workflows/publish.yml` is intentionally **manual and gated**. It does not publish on a push, merged PR or tag push. After the package's tests and publication contract have passed, set `RELEASE_READY=true` in repository Actions variables, then dispatch **Publish verified package** on `main` with a new `vMAJOR.MINOR.PATCH` version and confirmation `RELEASE`. It:
+Dispatch **Verified release** from `main` with a stable or prerelease semantic version and exact confirmation `RELEASE`. The guard checks package identity, local-replacement mistakes, `/v2` major compatibility and that the tag does not exist. Tests execute in a read-only job against the exact commit. Only the subsequent publication job receives `contents: write`; it publishes at that verified SHA. Source/dependency/checksum evidence remains an Actions artifact. GitHub also creates its standard tagged source archives.
 
-1. Checks the branch and release intent and refuses an existing tag.
-2. Re-runs source, workbench and integration verification on the trusted runner.
-3. Refuses detected module drift.
-4. Creates an annotated tag and a GitHub Release with generated notes.
+Versions are immutable. A failed publication after creation of a tag/release must be investigated; never silently overwrite a version to retry. Use a new version for corrected source. A release in a private repository stays private; the workflow does not change visibility. Go consumers of private modules need their own authorized Git access and suitable GOPRIVATE configuration. No token should be committed to a package.
 
-The action assumes the GitHub repository is configured to allow actions to create tags and releases. Only published packages should enable this action. For Go v2+ major releases, the module path and `/v2` semantic import-version suffix must be adjusted appropriately.
+## Package-specific checks
 
-GitHub can enforce [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases); enable this in repository or organization settings if available. Tags/releases alone do not make private Go modules publicly downloadable. Public consumers require public repositories or appropriate GitHub authentication.
+The scaffold's consumer database is SQLite. Database-backed production packages should add PostgreSQL and any promised drivers to their matrix, including migrations, rollback, transactions and concurrency. Frontend extensions need their own typecheck/build/browser checks. External providers need failure/replay/offline tests. A generated template is not a certification of those future integrations.
 
-## Security of user-owned published resources
-
-The skeleton prefers native Goravel `vendor:publish` and package setup. Generated publication flags only expose author-enabled resource groups. Application-owned files and user edits are not silently overwritten by the new ownership planner. That planner is currently **read-only**; the native publisher retains its existing `--force` behavior and cannot claim transactional rollback until a dedicated implementation and integration tests are complete.
-
-## Required additional runtime evidence
-
-PostgreSQL 16, Windows/macOS package consumers, install/uninstall/upgrade with existing user files, private-module authentication, and actual browser UI workflows must each produce their own logs. Put those results in `docs/VERIFICATION.md` (or its successor evidence ledger) and link the CI runs in PRs.
+Use govulncheck in an online verification environment with a current Go toolchain and vulnerability database. Do not infer a security scan from a normal test pass. Likewise, a Linux result does not establish macOS/Windows runtime behaviour; retain separate evidence for each executed environment.

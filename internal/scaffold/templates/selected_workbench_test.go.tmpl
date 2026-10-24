@@ -1,0 +1,51 @@
+package main_test
+
+import (
+ "context"
+ "net/http"
+ "net/http/httptest"
+ "os"
+ "os/exec"
+ "path/filepath"
+ "strconv"
+ "strings"
+ "testing"
+ "time"
+
+ packageapi "github.com/gorazana/package-skeleton"
+ "github.com/gorazana/package-skeleton/internal/metadata"
+ "github.com/gorazana/package-skeleton/workbench/bootstrap"
+)
+
+// Every generated profile boots a genuine native Goravel consumer. Runtime
+// globals are contained in a subprocess, never shared between test scenarios.
+func TestSelectedWorkbench(t *testing.T){
+ executable,err:=os.Executable();if err!=nil{t.Fatal(err)}
+ ctx,cancel:=context.WithTimeout(context.Background(),90*time.Second);defer cancel()
+ root:=t.TempDir();cmd:=exec.CommandContext(ctx,executable,"-test.run=^TestSelectedWorkbenchProcess$","-test.v")
+ values:=map[string]string{"GORAZANA_SELECTED_WORKBENCH":"1","APP_ENV":"testing","APP_KEY":"12345678901234567890123456789012","APP_DEBUG":"false","DB_DATABASE":filepath.Join(root,"consumer.sqlite"),"LOG_PATH":filepath.Join(root,"consumer.log"),"WORKBENCH_MIGRATIONS":strconv.FormatBool(metadata.WithDatabase),"SKELETON_ROUTES_ENABLED":strconv.FormatBool(metadata.WithHTTP),"SKELETON_ENABLED":"true","SKELETON_GREETING":"Hello"}
+ for _,entry:=range os.Environ(){name,_,_:=strings.Cut(entry,"=");if _,replace:=values[name];!replace{cmd.Env=append(cmd.Env,entry)}}
+ for name,value:=range values{cmd.Env=append(cmd.Env,name+"="+value)}
+ if output,err:=cmd.CombinedOutput();err!=nil{t.Fatalf("native consumer: %v\n%s",err,output)}
+}
+func TestSelectedWorkbenchProcess(t *testing.T){
+ if os.Getenv("GORAZANA_SELECTED_WORKBENCH")!="1"{t.Skip("launched by isolated consumer test")}
+ app:=bootstrap.Boot();defer app.Shutdown()
+ service,err:=packageapi.Resolve(app);if err!=nil{t.Fatal(err)}
+ if message,err:=service.Greet("Ada");err!=nil||message!="Hello, Ada!"{t.Fatalf("service: %q %v",message,err)}
+ request:=httptest.NewRequest(http.MethodGet,"/skeleton/greet?name=Ada",nil);response:=httptest.NewRecorder();app.MakeRoute().ServeHTTP(response,request)
+ if metadata.WithHTTP&&response.Code!=http.StatusOK{t.Fatalf("HTTP component: %d %s",response.Code,response.Body.String())}
+ // Goravel's fallback may leave an empty HTTP 200 on an unmatched route.
+ // Inspect native registrations rather than interpreting that fallback status.
+ registered:=false
+ for _,route:=range app.MakeRoute().GetRoutes(){if route.Path=="/skeleton/greet"{registered=true}}
+ if registered!=metadata.WithHTTP{t.Fatalf("package HTTP registration=%v; component=%v",registered,metadata.WithHTTP)}
+ if metadata.WithHTTP&&!strings.Contains(response.Body.String(),"Hello, Ada!"){t.Fatalf("HTTP component did not use the package service: %s",response.Body.String())}
+ if metadata.WithCommands{if err:=app.MakeArtisan().Run([]string{"workbench","artisan","skeleton:greet","Ada"},false);err!=nil{t.Fatal(err)}}
+ if metadata.WithDatabase{
+  if err:=app.MakeArtisan().Run([]string{"workbench","artisan","migrate","--force"},false);err!=nil{t.Fatal(err)}
+  if !app.MakeSchema().HasTable("skeleton_records"){t.Fatal("native SQLite migration did not create example table")}
+  if err:=app.MakeArtisan().Run([]string{"workbench","artisan","migrate:rollback","--force"},false);err!=nil{t.Fatal(err)}
+  if app.MakeSchema().HasTable("skeleton_records"){t.Fatal("native rollback did not remove example table")}
+ }
+}

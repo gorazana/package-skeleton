@@ -12,6 +12,7 @@ import (
 	"os/signal"
 
 	"github.com/gorazana/package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/terminal"
 )
 
 func main() {
@@ -37,12 +38,19 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	var options scaffold.Options
 	var identity identityInput
 	var interactive, yes bool
+	var accessible, noColor bool
+	var terminalMode string
 	var nativeContracts string
 	var publishResources string
+	var components string
 	flags := flag.NewFlagSet("configure", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	flags.StringVar(&terminalMode, "ui", "auto", "Terminal UI: auto, rich or plain")
+	flags.BoolVar(&accessible, "accessible", false, "Use line-oriented prompts suitable for screen readers")
+	flags.BoolVar(&noColor, "no-color", false, "Disable colour without disabling keyboard navigation")
 	flags.StringVar(&identity.owner, "owner", "", "GitHub username or organization; prefill the wizard")
 	flags.StringVar(&identity.repository, "name", "", "Repository name, for example goravel-example; prefill the wizard")
+	flags.StringVar(&components, "components", "", "Optional business examples: http,database,commands or none; omitted uses the family preset")
 	flags.StringVar(&publishResources, "publish", "", "Publishable Goravel resource groups: config,provider,stubs,migrations or none")
 	flags.StringVar(&nativeContracts, "native", "", "Comma-separated host Goravel contract requirements (cache,log,auth,orm,queue,storage etc.)")
 	flags.StringVar(&options.Module, "module", "", "Advanced: full Go module path, including a custom host or /v2 suffix; replaces --owner and --name")
@@ -50,8 +58,9 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	flags.StringVar(&options.Output, "output", "", "Create a copy in a new directory outside this source; its parent must exist")
 	flags.StringVar(&options.Description, "description", "", "Package description (defaults from template.json)")
 	flags.StringVar(&options.Author, "author", "", "Package author (defaults from template.json)")
-	flags.StringVar((*string)(&options.Profile.Family), "family", "", "Package family: library, framework, api, admin, domain, adapter, tool; only framework currently generates")
-	flags.StringVar((*string)(&options.Profile.Delivery), "delivery", "", "Package delivery: embedded, hybrid, application-owned; only hybrid currently generates")
+	flags.StringVar((*string)(&options.Profile.Family), "family", "", "Package family: library, framework, api, admin, domain, adapter, tool")
+	flags.StringVar((*string)(&options.Profile.Delivery), "delivery", "", "Package delivery: embedded, hybrid, application-owned")
+	flags.BoolVar(&options.AllowSourceOwnership, "allow-source-ownership", false, "Allow consumers to adopt a complete editable local module (automatic with application-owned delivery)")
 	flags.BoolVar(&options.WithMigrations, "with-migrations", false, "Enable the example migration by default; never run it automatically")
 	flags.BoolVar(&options.DryRun, "dry-run", false, "Validate all files and print the planned result without writing")
 	flags.BoolVar(&options.InPlace, "in-place", false, "Configure this folder and remove template-only files (default for the wizard and --yes)")
@@ -75,16 +84,35 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 		}
 		return 2
 	}
+	if components != "" {
+		options.ComponentsSelected = true
+		var err error
+		options.Components, err = scaffold.ParseComponents(components)
+		if err != nil {
+			fmt.Fprintln(stderr, "configure:", err)
+			return 2
+		}
+	}
 	if publishResources != "" {
 		options.PublishSelected = true
 		var parseErr error
 		options.PublishGroups, parseErr = scaffold.ParsePublicationGroups(publishResources)
-		if parseErr != nil { fmt.Fprintln(stderr, "configure:", parseErr); return 2 }
+		if parseErr != nil {
+			fmt.Fprintln(stderr, "configure:", parseErr)
+			return 2
+		}
 	}
 	if nativeContracts != "" {
 		var parseErr error
 		options.Native, parseErr = scaffold.ParseNativeContracts(nativeContracts)
-		if parseErr != nil { fmt.Fprintln(stderr, "configure:", parseErr); return 2 }
+		if parseErr != nil {
+			fmt.Fprintln(stderr, "configure:", parseErr)
+			return 2
+		}
+	}
+	if terminalMode != "auto" && terminalMode != "rich" && terminalMode != "plain" {
+		fmt.Fprintln(stderr, "configure: --ui must be auto, rich or plain")
+		return 2
 	}
 	if flags.NArg() != 0 {
 		fmt.Fprintln(stderr, "configure: positional arguments are not supported; use --help")
@@ -92,6 +120,7 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	}
 	provided := map[string]bool{}
 	flags.Visit(func(value *flag.Flag) { provided[value.Name] = true })
+	options.SourceOwnershipSelected = provided["allow-source-ownership"]
 	if options.InPlace && provided["output"] {
 		fmt.Fprintln(stderr, "configure: --in-place and --output cannot be used together")
 		return 2
@@ -137,14 +166,26 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 		}
 	}
 	if !yes && (interactive || !legacyScript) {
-		colors := interactiveColors(stdin, stdout)
-		if err := runWizard(ctx, source, options, identity, stdin, stdout, colors); err != nil {
-			if errors.Is(err, errCancelled) {
+		environment := terminal.Detect(stdin, stdout, accessible)
+		environment.NoColor = environment.NoColor || noColor
+		policy, err := terminal.Resolve(terminalMode, environment)
+		if err != nil {
+			fmt.Fprintln(stderr, "configure:", err)
+			return 2
+		}
+		colors := policy.Color
+		if policy.Mode == terminal.Rich || accessible || provided["ui"] {
+			err = runExperience(ctx, source, options, identity, stdin, stdout, policy)
+		} else {
+			err = runWizard(ctx, source, options, identity, stdin, stdout, false)
+		}
+		if err != nil {
+			if errors.Is(err, errCancelled) || errors.Is(err, terminal.ErrCancelled) {
 				fmt.Fprintln(stdout, err)
 				return 0
 			}
 			fmt.Fprintln(stderr, emphasize("configure: "+err.Error(), "31", colors && characterDevice(stderr)))
-			if errors.Is(err, errInterrupted) {
+			if errors.Is(err, errInterrupted) || errors.Is(err, context.Canceled) {
 				return 130
 			}
 			return 1

@@ -82,13 +82,16 @@ func (*SkeletonServiceProvider) Boot(app foundation.Application) {
 		panic(fmt.Errorf("initialize %s package resources: %w", metadata.Name, err))
 	}
 	for tag, paths := range host.Groups() {
-		if !metadata.CanPublish(tag) { continue }
+		if !metadata.CanPublish(tag) {
+			continue
+		}
 		app.Publishes(metadata.Module, paths, metadata.Name+"-"+tag)
 	}
 	if opts.CommandsEnabled {
 		app.Commands([]console.Command{
 			commands.NewGreet(opts.CommandPrefix+":greet", func() (contracts.Service, error) { return packagecontainer.Resolve(app) }),
 			commands.NewPublish(opts.CommandPrefix+":publish", host, app.MakeArtisan(), metadata.WithMigrations),
+			commands.NewAdopt(opts.CommandPrefix+":adopt", host),
 		})
 	}
 	if opts.RoutesEnabled {

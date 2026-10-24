@@ -2,7 +2,7 @@ name: Skeleton self-hosted verification
 
 on:
   push:
-    branches: [chore/gorazana-module-migration]
+    branches: [main, chore/gorazana-module-migration, feat/terminal-and-release-hardening]
   workflow_dispatch:
 
 permissions:
@@ -14,14 +14,15 @@ concurrency:
 
 jobs:
   verify:
-    # This is the existing repository-specific runner, not a new shared runner.
-    # Never execute pull_request or pull_request_target events on this machine.
+    # Never run external pull-request code on this persistent machine.
     if: github.repository == 'gorazana/package-skeleton' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: [self-hosted, Linux, X64, elcomware-goravel-package-skeleton-ci]
+    runs-on: [elcomware-goravel-package-skeleton-ci]
     timeout-minutes: 50
     env:
       GOWORK: 'off'
       GOTOOLCHAIN: local
+      GOMAXPROCS: '2'
+      GOFLAGS: '-p=2'
     steps:
       - name: Check out the exact requested commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -34,22 +35,42 @@ jobs:
           mkdir -p "$RUNNER_TEMP/skeleton-evidence"
           git archive --format=tar.gz --output="$RUNNER_TEMP/skeleton-evidence/source.tar.gz" HEAD
           { git rev-parse HEAD; go version; } | tee "$RUNNER_TEMP/skeleton-evidence/toolchain.txt"
+      - name: Preserve the source snapshot independently of test completion
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: skeleton-source-${{ github.sha }}
+          path: ${{ runner.temp }}/skeleton-evidence/source.tar.gz
+          retention-days: 7
+          if-no-files-found: error
       - name: Record baseline formatting without changing source
         shell: bash
         run: |
           set -euo pipefail
           gofmt -l . | tee "$RUNNER_TEMP/skeleton-evidence/formatting.txt"
+      - name: Verify package identity and release safety
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/release/guard.py --check-package
+          python3 -m unittest discover -s scripts/release -p 'test_*.py' 2>&1 | tee "$RUNNER_TEMP/skeleton-evidence/release-tests.txt"
       - name: Run unit and generator tests with race detection
         shell: bash
         run: |
           set -euo pipefail
-          go test -race -count=1 ./... 2>&1 | tee "$RUNNER_TEMP/skeleton-evidence/root-tests.txt"
+          go test -race -parallel=2 -timeout=30m -count=1 ./... 2>&1 | tee "$RUNNER_TEMP/skeleton-evidence/root-tests.txt"
       - name: Verify consumer installation and workbench
         shell: bash
         run: |
           set -euo pipefail
           go test -tags=integration -count=1 ./tests/e2e 2>&1 | tee "$RUNNER_TEMP/skeleton-evidence/installation.txt"
           bash workbench/ci/verify.sh 2>&1 | tee "$RUNNER_TEMP/skeleton-evidence/workbench.txt"
+      - name: Verify real terminal interaction and module tidiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/ci/terminal_smoke.py 2>&1 | tee "$RUNNER_TEMP/skeleton-evidence/terminal-tests.txt"
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum workbench/go.mod workbench/go.sum workbench/tools/go.mod workbench/tools/go.sum
       - name: Enforce formatting and static analysis
         shell: bash
         run: |

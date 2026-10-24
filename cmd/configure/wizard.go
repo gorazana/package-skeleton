@@ -195,16 +195,24 @@ func (d dialogue) askOptions(state *answers) error {
 		*question.value = value
 	}
 	if options.Profile.Family != "" || options.Profile.Delivery != "" {
-	familyDefault := string(options.Profile.Family)
-	if familyDefault == "" { familyDefault = "framework" }
-	family, err := d.ask("Package family (library/framework/api/admin/domain/adapter/tool)", familyDefault)
-	if err != nil { return err }
-	options.Profile.Family = scaffold.PackageFamily(strings.ToLower(strings.TrimSpace(family)))
-	deliveryDefault := string(options.Profile.Delivery)
-	if deliveryDefault == "" { deliveryDefault = "hybrid" }
-	delivery, err := d.ask("Delivery (embedded/hybrid/application-owned)", deliveryDefault)
-	if err != nil { return err }
-	options.Profile.Delivery = scaffold.DeliveryMode(strings.ToLower(strings.TrimSpace(delivery)))
+		familyDefault := string(options.Profile.Family)
+		if familyDefault == "" {
+			familyDefault = "framework"
+		}
+		family, err := d.ask("Package family (library/framework/api/admin/domain/adapter/tool)", familyDefault)
+		if err != nil {
+			return err
+		}
+		options.Profile.Family = scaffold.PackageFamily(strings.ToLower(strings.TrimSpace(family)))
+		deliveryDefault := string(options.Profile.Delivery)
+		if deliveryDefault == "" {
+			deliveryDefault = "hybrid"
+		}
+		delivery, err := d.ask("Delivery (embedded/hybrid/application-owned)", deliveryDefault)
+		if err != nil {
+			return err
+		}
+		options.Profile.Delivery = scaffold.DeliveryMode(strings.ToLower(strings.TrimSpace(delivery)))
 	}
 	value, err := d.askMigrations(options.WithMigrations)
 	if err != nil {

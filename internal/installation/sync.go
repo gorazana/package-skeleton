@@ -6,7 +6,6 @@ import (
 	"go/ast"
 	"go/format"
 	"go/token"
-	"io"
 	"os"
 	"path/filepath"
 	"sync"
@@ -15,6 +14,7 @@ import (
 	"github.com/goravel/framework/packages/match"
 	"github.com/goravel/framework/packages/modify"
 	"github.com/goravel/framework/support"
+	"github.com/gorazana/package-skeleton/internal/ownership"
 )
 
 // Goravel's native setup helpers use process-global configured paths. Serialize
@@ -79,13 +79,11 @@ func (h Host) transform(withMigrations, uninstall, commit bool) error {
 		return nil
 	}
 
-	// All candidate files are now valid. Use rooted writes to keep configured
-	// targets contained even if a path is changed into an escaping symlink.
-	root, err := os.OpenRoot(h.root)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
+	// All candidate files are valid. Commit them as one recoverable source
+	// transaction and compare the original inspected snapshots, not a fresh
+	// snapshot that could accidentally bless intervening application edits.
+	changes := []ownership.Change{}
+	modified := false
 	for _, original := range p.files {
 		updated, err := os.ReadFile(stagePath(original.name))
 		if os.IsNotExist(err) && original.file == nil {
@@ -94,31 +92,30 @@ func (h Host) transform(withMigrations, uninstall, commit bool) error {
 		if err != nil {
 			return err
 		}
-		if bytes.Equal(updated, original.data) {
-			continue
+		if !bytes.Equal(updated, original.data) {
+			updated, err = format.Source(updated)
+			if err != nil {
+				return fmt.Errorf("format setup result %s: %w", original.name, err)
+			}
 		}
-		updated, err = format.Source(updated)
+		rel, err := filepath.Rel(h.root, original.name)
 		if err != nil {
-			return fmt.Errorf("format setup result %s: %w", original.name, err)
-		}
-		rel, _ := filepath.Rel(h.root, original.name)
-		if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
 			return err
 		}
-		file, err := root.OpenFile(rel, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, original.mode)
-		if err != nil {
-			return fmt.Errorf("write %s: %w", original.name, err)
+		before := ownership.Image{}
+		if original.file != nil {
+			before = ownership.Image{Exists: true, Data: original.data, Mode: uint32(original.mode.Perm()), Hash: ownership.Digest(original.data)}
 		}
-		_, writeErr := io.Copy(file, bytes.NewReader(updated))
-		closeErr := file.Close()
-		if writeErr != nil {
-			return fmt.Errorf("write %s: %w", original.name, writeErr)
+		after := ownership.Image{Exists: true, Data: updated, Mode: uint32(original.mode.Perm()), Hash: ownership.Digest(updated)}
+		if !sameImage(before, after) {
+			modified = true
 		}
-		if closeErr != nil {
-			return fmt.Errorf("close %s: %w", original.name, closeErr)
-		}
+		changes = append(changes, ownership.Change{Path: filepath.ToSlash(rel), Before: before, After: after})
 	}
-	return nil
+	if !modified {
+		return nil
+	}
+	return ownership.Apply(h.root, changes)
 }
 
 func applyLocation(loc location, filename string, migration, uninstall bool) error {

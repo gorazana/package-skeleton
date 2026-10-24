@@ -128,6 +128,33 @@
     },
     {
       "source": "docs/FRONTEND.md"
+    },
+    {
+      "source": "internal/terminal"
+    },
+    {
+      "source": "SUPPORT.md"
+    },
+    {
+      "source": "CODE_OF_CONDUCT.md"
+    },
+    {
+      "source": "scripts/ci/verify.sh"
+    },
+    {
+      "source": "scripts/ci/verify-release.sh"
+    },
+    {
+      "source": "scripts/release"
+    },
+    {
+      "source": "docs/TERMINAL.md"
+    },
+    {
+      "source": "docs/NATIVE_GORAVEL_CAPABILITIES.md"
+    },
+    {
+      "source": "docs/CI_RELEASE_RUNBOOK.md"
     }
   ],
   "cleanup": [

@@ -37,7 +37,7 @@ The baseline skeleton already supports application customization using its `Serv
 
 ## Install and publishing
 
-The current `package:install` setup is Goravel-native. The current `<package>:publish` is a wrapper over `vendor:publish`, with config, provider, stubs and migration tags. The proposed ownership ledger is a **read-only planner** at present; its safe decisions are not yet enforced as a transactional install/publish upgrade process. `--force` remains an explicit overwrite operation. Database migrations are never executed by publishing.
+The current `package:install` setup is Goravel-native. The current `<package>:publish` is a wrapper over `vendor:publish`, with config, provider, stubs and migration tags. The ownership ledger is enforced by the package-specific publisher, with preview, checked updates and recoverable source transactions. `--force` remains an explicit overwrite operation. Database migrations are never executed by publishing.
 
 ## Verification matrix (required before a profile becomes supported)
 

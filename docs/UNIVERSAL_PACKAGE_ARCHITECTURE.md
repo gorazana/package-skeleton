@@ -1,97 +1,38 @@
-# Gorazana Package Skeleton — universal package architecture (v2 design)
+# Configurable package architecture
 
-**Status: implementation design; not a claim of delivered functionality.** Preserve the Goravel-native skeleton while expanding it into a configurable package factory. The package developer chooses **a family**, **runtime ownership**, **installation strategy**, and **individual resources**. None of these choices should be inferred solely from a package name.
+The skeleton has separate authoring, runtime and application-ownership responsibilities. A family is a preset; delivery does not imply a frontend or database. The generator resolves explicit component selections and emits their dependency-complete source, not all possible folders.
 
-## Independent axes
+## Independent decisions
 
-1. **Family**: library, framework integration, API, admin UI, domain, infrastructure adapter, developer tool.
-2. **Runtime ownership**: embedded (Go dependency), hybrid (embedded core with optional publish), or application-owned (generated/exported source).
-3. **Components**: provider, facade, contracts, configuration, migrations, seeders, factories, models, actions, queries, services, middleware, routes, controllers, requests, jobs, events, commands, policies, resources, stubs, translations, views, frontend, tests.
-4. **Install lifecycle**: dependency only; native register/install; publish resources; generate source; uninstall; upgrade; recover.
-5. **Target capabilities**: persistent database or stateless, SQLite/PostgreSQL and optional drivers; hosted services or fully offline; backend-only or optional Vue/Inertia/Tailwind UI.
+- Family: library, framework integration, API, domain, admin backend, adapter or developer tool.
+- Delivery: embedded dependency, selectively publishable hybrid, or application-owned local module.
+- Business components: HTTP, database examples and business commands; absent components have no dangling package imports.
+- Native host contracts: configuration/log/cache/auth/gate/ORM/events/queue/storage/schedule/mail/validation/route/hash/crypt. The application supplies implementations and drivers.
+- Publication policy: configuration, provider, stubs and migrations individually enabled. Execution of schema changes is never implied.
+- Source ownership: optional explicit adoption for managed packages, mandatory for application-owned delivery.
 
-## Developer-facing package declaration
+The plain library profile is intentionally framework-free and embedded only. The six framework profiles support three delivery modes, giving 19 tested generation combinations. The admin profile provides backend structure and frontend extension points, not a prebuilt admin application.
 
-A versioned `package.gorazana.json` should be generated **and** interpreted by tooling with explicit ownership and compatibility rules:
+## Directory contracts
 
-```json
-{
-  "schema": 1,
-  "name": "media",
-  "module": "github.com/gorazana/media",
-  "family": "domain",
-  "delivery": "hybrid",
-  "components": {
-    "provider": "embedded",
-    "config": "publishable",
-    "migrations": "publishable",
-    "stubs": "publishable",
-    "http": "embedded",
-    "frontend": "disabled"
-  },
-  "install": { "registration": "opt-in", "conflict": "abort", "uninstall": "preserve-user-files" }
-}
-```
+`package.go` and `service_provider.go` expose the small native integration API. Public interfaces live in `contracts/`; `config/` contains typed defaults. Implementation uses `core/services`, `core/actions`, `core/queries`, `core/models`, `core/http`, `core/providers` and `core/console` as relevant. Database examples use `database/migrations`, `seeders` and `factories`. Assets live in `resources/`, opt-in package routes in `routes/`.
 
-This is a **target contract**. Existing generator/runtime does not yet consume this schema. Never generate a file that claims the app supports an unimplemented installer.
+The nested `workbench/` is an ordinary consuming Goravel application; it is not the package runtime. Its Go module and Air tool module are excluded from the consumer module ZIP. Package tests, documentation and native setup/publication assets remain in that ZIP.
 
-## Directory responsibilities
+Authoring-only `cmd/configure`, `internal/scaffold`, `template.json` and generation fixtures are removed from generated packages. `package.gorazana.json` is the output capability declaration, not an executable plugin loader. Go source changes always require rebuilding.
 
-```text
-package/
-  go.mod                         # clean public Go module
-  package.go                     # small public integration API
-  service_provider.go            # native Goravel provider
-  contracts/                     # public interfaces
-  config/                        # defaults
-  core/
-    actions/ queries/ services/ models/
-    providers/ http/ console/ jobs/ events/ policies/
-  database/
-    migrations/ seeders/ factories/
-  routes/                        # opt-in package routes
-  resources/
-    stubs/ views/ translations/ frontend/ assets/
-  setup/                         # native registration
-  internal/
-    installation/                # publish, sync, provenance and undo
-    metadata/                    # generated versioned package facts
-    resources/                   # embedded package assets
-  workbench/                     # nested consuming Goravel application
-  tests/                         # unit, feature, install and E2E
-  docs/                           # package-specific contract, operation, upgrade
-```
+## Runtime customization
 
-This **does not** mean every generated package needs every folder. The generator chooses a safe, dependency-correct subset. The host-owned installation mode emits ordinary Goravel/Laravel-style application folders: `app/`, `http/`, `database/`, `routes/`, `resources/`, `tests/`.
+The root provider preserves exact package identity while delegating implementation to `core/providers`. Its lazy factory receives the native application and validated typed options. Consumers can inject an alternative contract implementation without replacing the framework. Configuration values merge per key; resource lookup prefers a host override per file and falls back to bundled data.
 
-## Publish and source ownership
+Native provider relationships express chosen dependencies without installing drivers. Authentication and tenant boundaries belong to the relevant package implementation; a skeleton's selection checkbox does not implement an authentication or tenant-security feature.
 
-For each component mark:
-- **embedded**: stays in compiled package, versioned by Go module;
-- **publishable**: initial bundled default; application may override without an upgrade overwriting user changes;
-- **application-owned**: copied into a host source tree, then owned by that host;
-- **disabled**: absent, with no imports/references to nonexistent capabilities.
+## Source lifecycle
 
-A manifest must capture target path, source template hash, installed hash, group, package version, merge ownership, and registered integration. Dry-run must calculate exact writes/conflicts. Updates must be non-destructive; conflicts abort unless an explicit policy is selected. Uninstall must not remove user-modified files.
+Native registration modifiers operate on staged application sources. The ownership layer checks expected before-images, serializes writes with an exclusive lock, journals the operation and applies guarded changes. Resource hashes distinguish unmodified upstream files from application changes. An upgrade cannot reclaim application-owned files, even when their bytes happen to match.
 
-## Compatibility rules
+Complete adoption copies runtime source into a local Go module inside the host and records a module replacement. This retains native import and setup contracts, isolates the adopted source, and gives the application responsibility for future merges. Uninstall preserves user source and data. See PUBLISHING.md for recovery and concurrency limits.
 
-- Embedded-only and hybrid modes must never automatically copy application-owned source.
-- Application-owned source cannot be silently updated by `go get`.
-- Database migration ownership, driver availability, rollback, naming collisions and provenance are first-class.
-- Frontend is optional. UI packages must be able to run backend-only without Node in production.
-- Go source is compiled, never hot-loaded as a plugin.
-- Goravel native provider/route/ORM/cache/queue facilities are preferred to custom shims.
-- Do not overload one flag (`--with-migrations`) to imply migrations are enabled, published and executed: these are separate choices.
-- Package scaffolding and installation are two distinct operations.
+## Extension boundaries
 
-## Implementation stages
-
-- **A identity migration:** relocate module to `github.com/gorazana/package-skeleton`; rewrite source/fixture/docs imports; verify.
-- **B declarative schema:** typed manifest, strict validation and profiles per family.
-- **C selective generator:** generate dependency-complete source by selected components and delivery; test full matrix.
-- **D installer:** opt-in registration/publishing/application-owned export with dry-run, ownership tracking and rollback.
-- **E frontend adapters:** independent Vue/Inertia build and verification, opt-in.
-- **F acceptance:** instantiate one sample for each family, test installation into fresh Goravel apps; Go 1.25+, SQLite, PostgreSQL, operating systems and build verification.
-
-Do not mark family or delivery combinations production-ready until all relevant tests, consumer installation and upgrading are green. Defender and Tenancy remain under elcomware and are outside this migration.
+Frontend adapters, external service transports, additional database drivers and future package-specific workflows can be added behind the native contracts. They require their own runnable examples and acceptance evidence; they are not claimed as implemented by this template. The universal foundation is the extensible generation, lifecycle, terminal, workbench and release infrastructure, not an implementation of every future Gorazana business package.

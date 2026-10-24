@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gorazana/package-skeleton/contracts"
 	"github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/foundation"
+	"github.com/gorazana/package-skeleton/contracts"
 
 	packageapi "github.com/gorazana/package-skeleton"
 )
