@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const originalModule = "github.com/elcomware/goravel-package-skeleton"
+const originalModule = "github.com/gorazana/package-skeleton"
 
 // These tests catch output that compiles under the template's identity but breaks
 // when consumed as a different module, including a module containing "skeleton".
