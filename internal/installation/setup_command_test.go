@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 func TestNativeSetupCommand(t *testing.T) {
