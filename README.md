@@ -11,11 +11,11 @@ Build native Goravel packages with a service provider, container binding, facade
 Clone it into the directory you want to use for your package:
 
 ```sh
-git clone https://github.com/elcomware/goravel-package-skeleton.git goravel-example
+git clone https://github.com/gorazana/package-skeleton.git goravel-example
 cd goravel-example
 ```
 
-Change the final `goravel-example` to your preferred directory name. You can also choose [Use this template](https://github.com/elcomware/goravel-package-skeleton/generate) on GitHub, create your own repository, and clone that repository instead.
+Change the final `goravel-example` to your preferred directory name. You can also choose [Use this template](https://github.com/gorazana/package-skeleton/generate) on GitHub, create your own repository, and clone that repository instead.
 
 ### 2. Run the initializer
 
