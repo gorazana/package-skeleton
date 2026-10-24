@@ -100,8 +100,8 @@ var reference = regexp.MustCompile("(?:https?://|ssh://|git@|[A-Za-z0-9.-]+\\.[A
 // It stages the complete result, then either exclusively creates Output or
 // rewrites the selected source files in place with rollback on ordinary errors.
 func Generate(source string, options Options) (Result, error) {
-	profile, err := options.Profile.Normalize()
-	if err != nil { return Result{}, err }
+	profile, profileErr := options.Profile.Normalize()
+	if profileErr != nil { return Result{}, profileErr }
 	if err := profile.Active(); err != nil { return Result{}, err }
 	if err := validateModule(options.Module); err != nil {
 		return Result{}, err
