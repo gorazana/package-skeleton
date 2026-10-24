@@ -1,4 +1,4 @@
-module github.com/elcomware/goravel-package-skeleton
+module github.com/gorazana/package-skeleton
 
 go 1.25.0
 
