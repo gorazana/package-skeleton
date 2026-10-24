@@ -386,7 +386,7 @@ func transform(text string, source identity, result Result) string {
 		pieces[i] = out.String()
 	}
 	text = strings.Join(pieces, result.Module)
-	return strings.NewReplacer("{{REPOSITORY}}", RepositoryName(result.Module), "{{MODULE}}", result.Module, "{{PACKAGE}}", result.Package, "{{PROVIDER}}", result.Provider, "{{DESCRIPTION}}", result.Description, "{{AUTHOR}}", result.Author, "{{MIGRATIONS}}", strconv.FormatBool(result.WithMigrations)).Replace(text)
+	return strings.NewReplacer("{{REPOSITORY}}", RepositoryName(result.Module), "{{MODULE}}", result.Module, "{{PACKAGE}}", result.Package, "{{PROVIDER}}", result.Provider, "{{DESCRIPTION}}", result.Description, "{{AUTHOR}}", result.Author, "{{MIGRATIONS}}", strconv.FormatBool(result.WithMigrations), "{{FAMILY}}", string(result.Family), "{{DELIVERY}}", string(result.Delivery)).Replace(text)
 }
 
 // RepositoryName derives a display name from a module path. A GitHub repository
