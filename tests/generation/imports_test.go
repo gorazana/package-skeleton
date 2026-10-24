@@ -5,7 +5,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 // Package identifiers may match application folders or facade import aliases.
