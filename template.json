@@ -177,6 +177,10 @@
     "docs/RESEARCH.md",
     "docs/IMPLEMENTATION_STATUS.md",
     "docs/VERIFICATION.md",
-    "docs/UPGRADING.md"
+    "docs/UPGRADING.md",
+    ".coverage-baseline.json",
+    ".coverage-workbench-baseline.json",
+    "docs/COVERAGE_BASELINE.md",
+    "docs/development"
   ]
 }

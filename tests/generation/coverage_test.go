@@ -130,3 +130,44 @@ func TestCoverageToolkitRunsInsideGeneratedPackages(t *testing.T) {
 		})
 	}
 }
+
+// In-place configuration keeps unrelated files, so the skeleton's own coverage
+// evidence must be listed for cleanup; otherwise a freshly cloned package
+// would silently inherit the skeleton's baseline.
+func TestInPlaceConfigurationDropsSkeletonCoverageEvidence(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is required to export a pristine template copy")
+	}
+	copy := filepath.Join(t.TempDir(), "my-package")
+	if err := os.Mkdir(copy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Export the working tree's tracked files, as a fresh clone would contain.
+	archive := exec.Command("bash", "-c", `git ls-files -z | xargs -0 tar -cf - | tar -xf - -C "$0"`, copy)
+	archive.Dir = templateRoot(t)
+	if out, err := archive.CombinedOutput(); err != nil {
+		t.Fatalf("export template: %v\n%s", err, out)
+	}
+	for _, name := range []string{".coverage-baseline.json", ".coverage-workbench-baseline.json", "docs/COVERAGE_BASELINE.md"} {
+		if _, err := os.Stat(filepath.Join(copy, filepath.FromSlash(name))); err != nil {
+			t.Fatalf("fixture lacks skeleton evidence %s: %v", name, err)
+		}
+	}
+	source, err := filepath.EvalSymlinks(copy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scaffold.Generate(source, scaffold.Options{Module: "github.com/acme/my-package", Package: "billing", InPlace: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{".coverage-baseline.json", ".coverage-workbench-baseline.json", "docs/COVERAGE_BASELINE.md", "docs/development"} {
+		if _, err := os.Lstat(filepath.Join(source, filepath.FromSlash(name))); !os.IsNotExist(err) {
+			t.Errorf("in-place package kept skeleton coverage evidence %s (%v)", name, err)
+		}
+	}
+	for _, kept := range []string{"scripts/coverage/run.sh", "docs/TESTING_AND_COVERAGE.md", "Makefile"} {
+		if _, err := os.Stat(filepath.Join(source, filepath.FromSlash(kept))); err != nil {
+			t.Errorf("in-place package lost the coverage toolkit %s: %v", kept, err)
+		}
+	}
+}
