@@ -6,7 +6,7 @@ import (
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/console/command"
 
-	"github.com/elcomware/goravel-package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/contracts"
 )
 
 // Greet renders a greeting through a service resolved for each command execution.
