@@ -19,7 +19,16 @@ What does this change achieve and why is it necessary?
 
 ### Test evidence
 
-Commands and results:
+Commands and results (for example `make verify`, `make coverage`, `make -C workbench verify`):
+
+### Coverage
+
+| Scope | Before | After | Gate |
+| --- | ---: | ---: | --- |
+| Root module (`coverage/report.md`) | | | pass / FAIL / not run |
+| Workbench (`coverage/workbench.md`) | | | pass / FAIL / not run / not applicable |
+
+Uncovered code this change adds, and why:
 
 ### Security review
 

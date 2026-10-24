@@ -6,6 +6,20 @@
 
 A native Goravel package with a service provider, facade, Artisan commands, configurable defaults, and publishable resources. Requires Go 1.25+; developed against Goravel 1.18.
 
+## Testing quick start
+
+```sh
+go mod download                       # install dependencies
+go test -count=1 -run '^TestName$' ./core/services   # run one test
+make test                             # all package tests with the race detector
+make integration                      # install into a real consuming Goravel app (tests/e2e)
+make verify                           # everything CI runs
+make coverage                         # coverage report in coverage/ (open coverage/index.html)
+make coverage-baseline                # record this package's own baseline; review and commit it
+```
+
+See [testing and coverage](docs/TESTING_AND_COVERAGE.md) for what each layer proves, how to read the reports, the regression gate, pull-request evidence and release steps.
+
 ## Develop locally
 
 From this package's root:
@@ -104,3 +118,7 @@ make -C workbench verify
 - [Contributing](CONTRIBUTING.md) · [Releasing](docs/RELEASING.md)
 
 [MIT license](LICENSE).
+
+## Tests and coverage
+
+Run `make verify` for native Go tests and `make coverage` to generate `coverage/index.html`, `coverage/report.md`, and `coverage/report.json`. Run `make coverage-baseline` after reviewing the actual results, and commit `.coverage-baseline.json` to enforce a package-specific coverage minimum. See [Testing and Coverage](docs/TESTING_AND_COVERAGE.md).

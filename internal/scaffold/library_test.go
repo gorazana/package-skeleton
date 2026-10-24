@@ -53,3 +53,31 @@ func TestEmbeddedLibraryRefusesInPlaceAndRespectsDryRun(t *testing.T) {
 		t.Fatal("dry run wrote output")
 	}
 }
+
+func TestEmbeddedLibraryIncludesCoverageToolkit(t *testing.T) {
+	output := filepath.Join(t.TempDir(), "coverage-library")
+	_, err := Generate(filepath.Join("..", ".."), Options{
+		Module: "example.com/acme/coverage-library", Package: "parcel", Output: output,
+		Profile: Profile{Family: FamilyLibrary, Delivery: DeliveryEmbedded},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"scripts/coverage/run.sh", "scripts/coverage/report.py", "scripts/coverage/gate.py", "scripts/coverage/test_coverage.py", "scripts/coverage/summary.sh", "docs/TESTING_AND_COVERAGE.md"} {
+		if _, err := os.Stat(filepath.Join(output, filepath.FromSlash(path))); err != nil {
+			t.Errorf("generated Go library missing coverage asset %s: %v", path, err)
+		}
+	}
+	makefile, err := os.ReadFile(filepath.Join(output, "Makefile"))
+	for _, target := range []string{"verify:", "coverage:", "coverage-all:", "coverage-check:", "coverage-baseline:", "coverage-release:", "coverage-workbench:", "coverage-workbench-baseline:"} {
+		if !strings.Contains(string(makefile), "\n"+target) {
+			t.Errorf("generated library Makefile lacks %s", target)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(output, ".coverage-baseline.json")); !os.IsNotExist(err) {
+		t.Fatal("generated library inherited a coverage baseline")
+	}
+	if err != nil || !strings.Contains(string(makefile), "coverage:") || !strings.Contains(string(makefile), "coverage-baseline:") || !strings.Contains(string(makefile), "coverage-all:") {
+		t.Fatalf("generated library must support coverage commands: %s (%v)", makefile, err)
+	}
+}

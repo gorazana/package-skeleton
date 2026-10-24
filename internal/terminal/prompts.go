@@ -18,7 +18,9 @@ import (
 
 var ErrCancelled = errors.New("interaction cancelled")
 
-type Option struct{ Label, Value string }
+// Option is one choice. Help is an optional plain-language explanation shown
+// beside the choice (plain mode) or when the cursor is on it (rich mode).
+type Option struct{ Label, Value, Help string }
 type Row struct{ Label, Value string }
 
 // UI is one exclusive interaction session. It owns its input buffer and theme;
@@ -29,6 +31,61 @@ type UI struct {
 	output io.Writer
 	reader *bufio.Reader
 	policy Policy
+	hint   string
+}
+
+// WithHint returns a view of the session whose next question carries a short
+// explanation for people who have not used the package before. The input
+// buffer is shared, so answers already typed are never lost.
+func (u *UI) WithHint(text string) *UI {
+	copied := *u
+	copied.hint = text
+	return &copied
+}
+
+// Banner starts a section on a fresh line, visually separated from whatever
+// the terminal printed before (for example git clone progress).
+func (u *UI) Banner(title string, lines ...string) error {
+	rule := ""
+	if u.policy.Mode == Rich {
+		rule = strings.Repeat("─", 64)
+	}
+	parts := []string{""}
+	if rule != "" {
+		parts = append(parts, rule)
+	}
+	if u.policy.Mode == Rich {
+		parts = append(parts, Theme(u.policy.Color).Group.Title.Render("  "+SafeText(title)))
+	} else {
+		parts = append(parts, SafeText(title))
+	}
+	for _, line := range lines {
+		parts = append(parts, "  "+SafeText(line))
+	}
+	if rule != "" {
+		parts = append(parts, rule)
+	}
+	_, err := fmt.Fprintln(u.output, strings.Join(parts, "\n")+"\n")
+	return err
+}
+
+// explain prints the hint in plain mode, separated from the previous answer.
+func (u *UI) explain() error {
+	if u.hint == "" {
+		return nil
+	}
+	_, err := fmt.Fprintln(u.output, "\n"+safeLines(u.hint))
+	return err
+}
+
+// safeLines keeps intentional line breaks in trusted explanations while still
+// escaping any other control characters inside each line.
+func safeLines(text string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		lines[i] = SafeText(line)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func New(input io.Reader, output io.Writer, policy Policy) *UI {
@@ -120,11 +177,17 @@ func (u *UI) Input(ctx context.Context, label, suggestion string, validate func(
 	if u.policy.Mode == Rich {
 		answer := suggestion
 		field := huh.NewInput().Title(SafeText(label)).Value(&answer)
+		if u.hint != "" {
+			field.Description(safeLines(u.hint))
+		}
 		if validate != nil {
 			field.Validate(validate)
 		}
 		err := u.Form(ctx, huh.NewGroup(field))
 		return answer, err
+	}
+	if err := u.explain(); err != nil {
+		return "", err
 	}
 	for {
 		answer, err := u.ask(ctx, label, suggestion)
@@ -181,13 +244,17 @@ func (u *UI) Select(ctx context.Context, label string, options []Option, suggest
 		return "", fmt.Errorf("unknown default selection %q", suggestion)
 	}
 	if u.policy.Mode == Rich {
-		choices := make([]huh.Option[string], 0, len(options))
-		for _, option := range options {
-			choices = append(choices, huh.NewOption(SafeText(option.Label), option.Value))
-		}
+		choices := richOptions(options)
 		answer := suggestion
-		err := u.Form(ctx, huh.NewGroup(huh.NewSelect[string]().Title(SafeText(label)).Options(choices...).Value(&answer)))
+		field := huh.NewSelect[string]().Title(SafeText(label)).Options(choices...).Value(&answer)
+		if u.hint != "" {
+			field.Description(safeLines(u.hint))
+		}
+		err := u.Form(ctx, huh.NewGroup(field))
 		return answer, err
+	}
+	if err := u.explain(); err != nil {
+		return "", err
 	}
 	if err := u.choices(options, nil); err != nil {
 		return "", err
@@ -200,10 +267,24 @@ func (u *UI) Select(ctx context.Context, label string, options []Option, suggest
 		if answer, ok := selection(options, value); ok {
 			return answer, nil
 		}
-		if err := u.Line("Choose an option number or its value, or type :cancel."); err != nil {
+		if err := u.Line("Please type one of the numbers shown (or its name in brackets), or :cancel to stop."); err != nil {
 			return "", err
 		}
 	}
+}
+
+// richOptions shows each explanation beside its choice. (A cursor-following
+// DescriptionFunc would be read on a background goroutine: a data race.)
+func richOptions(options []Option) []huh.Option[string] {
+	choices := make([]huh.Option[string], 0, len(options))
+	for _, option := range options {
+		text := SafeText(option.Label)
+		if option.Help != "" {
+			text += " — " + SafeText(option.Help)
+		}
+		choices = append(choices, huh.NewOption(text, option.Value))
+	}
+	return choices
 }
 
 func selection(options []Option, value string) (string, bool) {
@@ -233,14 +314,18 @@ func (u *UI) MultiSelect(ctx context.Context, label string, options []Option, su
 		}
 	}
 	if u.policy.Mode == Rich {
-		choices := make([]huh.Option[string], 0, len(options))
-		for _, option := range options {
-			choices = append(choices, huh.NewOption(SafeText(option.Label), option.Value))
-		}
+		choices := richOptions(options)
 		answer := append([]string{}, suggestions...)
+		keys := "Space ticks or unticks · / searches · Enter continues (nothing ticked is fine)"
+		if u.hint != "" {
+			keys = safeLines(u.hint) + "\n" + keys
+		}
 		err := u.Form(ctx, huh.NewGroup(huh.NewMultiSelect[string]().Title(SafeText(label)).
-			Description("Space toggles a checkbox · / filters · Enter continues").Filterable(true).Options(choices...).Value(&answer)))
+			Description(keys).Filterable(true).Options(choices...).Value(&answer)))
 		return answer, err
+	}
+	if err := u.explain(); err != nil {
+		return nil, err
 	}
 	selected := map[string]bool{}
 	for _, value := range suggestions {
@@ -249,7 +334,7 @@ func (u *UI) MultiSelect(ctx context.Context, label string, options []Option, su
 	if err := u.choices(options, selected); err != nil {
 		return nil, err
 	}
-	if err := u.Line("Choose comma-separated option numbers/values; all selects all; none clears the selection."); err != nil {
+	if err := u.Line("Type the numbers or names to tick, separated by commas (for example 1,3). Type all for everything, or none for nothing."); err != nil {
 		return nil, err
 	}
 	defaults := strings.Join(suggestions, ",")
@@ -281,7 +366,7 @@ func (u *UI) MultiSelect(ctx context.Context, label string, options []Option, su
 			}
 		}
 		if !valid {
-			if err := u.Line("Choose only listed option numbers/values, all, none or :cancel."); err != nil {
+			if err := u.Line("That is not one of the listed choices. Use their numbers or names, all, none, or :cancel to stop."); err != nil {
 				return nil, err
 			}
 			continue
@@ -299,8 +384,15 @@ func (u *UI) MultiSelect(ctx context.Context, label string, options []Option, su
 func (u *UI) Confirm(ctx context.Context, label string, suggestion bool) (bool, error) {
 	if u.policy.Mode == Rich {
 		answer := suggestion
-		err := u.Form(ctx, huh.NewGroup(huh.NewConfirm().Title(SafeText(label)).Affirmative("Yes").Negative("No").Value(&answer)))
+		field := huh.NewConfirm().Title(SafeText(label)).Affirmative("Yes").Negative("No").Value(&answer)
+		if u.hint != "" {
+			field.Description(safeLines(u.hint))
+		}
+		err := u.Form(ctx, huh.NewGroup(field))
 		return answer, err
+	}
+	if err := u.explain(); err != nil {
+		return false, err
 	}
 	defaultText := "n"
 	if suggestion {
@@ -317,7 +409,7 @@ func (u *UI) Confirm(ctx context.Context, label string, suggestion bool) (bool, 
 		case "n", "no":
 			return false, nil
 		}
-		if err := u.Line("Please answer yes or no, or type :cancel."); err != nil {
+		if err := u.Line("Please type y for yes or n for no (or :cancel to stop)."); err != nil {
 			return false, err
 		}
 	}
@@ -334,6 +426,12 @@ func (u *UI) choices(options []Option, selected map[string]bool) error {
 		}
 		if _, err := fmt.Fprintf(u.output, "  %s%d. %s (%s)\n", prefix, index+1, SafeText(option.Label), SafeText(option.Value)); err != nil {
 			return err
+		}
+		if option.Help != "" {
+			indent := strings.Repeat(" ", len(prefix)+5)
+			if _, err := fmt.Fprintf(u.output, "%s%s\n", indent, SafeText(option.Help)); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

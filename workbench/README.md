@@ -107,7 +107,17 @@ make -C workbench verify
 
 Or run `bash workbench/ci/verify.sh`. This checks formatting, vet, race tests, native application behavior, and unchanged module files after tidy. The script works from any caller directory and is also used by GitHub Actions.
 
-Tests exercise real HTTP, package routes and middleware, application services and facades, container replacements, native Artisan, package action/query/model persistence in SQLite, migrations and rollback, and a modified published migration. Full application scenarios run in separate processes because Goravel's framework facades maintain application state. The helper's tests cover setup, environment preservation, cancellation, and real Air rebuilds across both modules, including compile-error recovery and listener shutdown.
+Tests exercise real HTTP, package routes and middleware, application services and facades, container replacements, native Artisan, package action/query/model persistence in SQLite, migrations and rollback, and a modified published migration.
+
+To run the same migration, ORM and rollback scenario on PostgreSQL, point the opt-in test at an empty UTF-8 database (the official `postgres:16` image works as is):
+
+```sh
+WORKBENCH_POSTGRES_HOST=127.0.0.1 WORKBENCH_POSTGRES_PORT=5432 \
+WORKBENCH_POSTGRES_USER=postgres WORKBENCH_POSTGRES_PASSWORD=secret WORKBENCH_POSTGRES_DATABASE=workbench \
+go test -count=1 -run '^TestWorkbenchPostgreSQL$' -v .
+```
+
+Without those variables the test is skipped and reports that PostgreSQL was not verified. To develop against PostgreSQL, set `DB_CONNECTION=postgres` and the `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD` values in `.env`. Full application scenarios run in separate processes because Goravel's framework facades maintain application state. The helper's tests cover setup, environment preservation, cancellation, and real Air rebuilds across both modules, including compile-error recovery and listener shutdown.
 
 The workbench is a separate Go module: package-root `go test ./...` does not include it. All workbench tooling and verification logic stays in this directory; the repository's `.github/workflows` file calls its CI script.
 

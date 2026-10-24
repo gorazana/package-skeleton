@@ -3,6 +3,7 @@ package main_test
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -80,7 +81,7 @@ func TestWorkbench(t *testing.T) {
 			if scenario == "package_routes_disabled_service" {
 				overrides["SKELETON_ENABLED"] = "false"
 			}
-			command := exec.CommandContext(ctx, executable, "-test.run=^TestWorkbenchProcess$", "-test.v")
+			command := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestWorkbenchProcess$", "-test.v"}, childCoverage()...)...)
 			command.Env = environmentWith(overrides)
 			output, err := command.CombinedOutput()
 			if err != nil {
@@ -88,6 +89,67 @@ func TestWorkbench(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestWorkbenchPostgreSQL runs the package migration, ORM action/query and
+// rollback against a real PostgreSQL server. It is opt-in: without
+// WORKBENCH_POSTGRES_HOST it is skipped and PostgreSQL is NOT verified.
+// SQLite results are never presented as PostgreSQL verification.
+func TestWorkbenchPostgreSQL(t *testing.T) {
+	host := os.Getenv("WORKBENCH_POSTGRES_HOST")
+	if host == "" {
+		t.Skip("PostgreSQL not verified: set WORKBENCH_POSTGRES_HOST (and _PORT, _USER, _PASSWORD, _DATABASE) to an empty test database")
+	}
+	value := func(name, fallback string) string {
+		if v := os.Getenv("WORKBENCH_POSTGRES_" + name); v != "" {
+			return v
+		}
+		return fallback
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	executable, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	command := exec.CommandContext(ctx, executable, "-test.run=^TestWorkbenchProcess$", "-test.v")
+	command.Env = environmentWith(map[string]string{
+		"WORKBENCH_TEST_SCENARIO": "migrations_enabled",
+		"WORKBENCH_EXPECT_DRIVER": "postgres",
+		"WORKBENCH_MIGRATIONS":    "true",
+		"APP_ENV":                 "testing",
+		"APP_KEY":                 "12345678901234567890123456789012",
+		"APP_DEBUG":               "false",
+		"DB_CONNECTION":           "postgres",
+		"DB_HOST":                 host,
+		"DB_PORT":                 value("PORT", "5432"),
+		"DB_USERNAME":             value("USER", "postgres"),
+		"DB_PASSWORD":             value("PASSWORD", ""),
+		"DB_DATABASE":             value("DATABASE", "workbench"),
+		"LOG_PATH":                filepath.Join(dir, "workbench.log"),
+		"SKELETON_GREETING":       "Hello",
+		"SKELETON_ENABLED":        "true",
+		"SKELETON_ROUTES_ENABLED": "true",
+		"SKELETON_ROUTE_PREFIX":   "skeleton",
+	})
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("PostgreSQL workbench scenario failed: %v\n%s", err, output)
+	}
+	if !strings.Contains(string(output), "database server: PostgreSQL ") {
+		t.Fatalf("scenario did not prove it ran on PostgreSQL:\n%s", output)
+	}
+}
+
+// childCoverage forwards the coverage directory Go created for this test
+// binary, so statements executed by the re-executed scenario processes are
+// merged into the same workbench profile instead of being lost.
+func childCoverage() []string {
+	if directory := flag.Lookup("test.gocoverdir"); directory != nil && directory.Value.String() != "" {
+		return []string{"-test.gocoverdir=" + directory.Value.String()}
+	}
+	return nil
 }
 
 func TestWorkbenchProcess(t *testing.T) {
@@ -120,6 +182,17 @@ func TestWorkbenchProcess(t *testing.T) {
 			t.Errorf("shutdown: %v", err)
 		}
 	})
+	if driver := os.Getenv("WORKBENCH_EXPECT_DRIVER"); driver != "" {
+		if got := app.MakeConfig().GetString("database.default"); got != driver {
+			t.Fatalf("database.default = %q, want %q", got, driver)
+		}
+		var version string
+		if err := app.MakeOrm().Query().Raw("SELECT version()").Scan(&version); err != nil {
+			t.Fatalf("query the database server version: %v", err)
+		}
+		// Printed for the parent test, which checks the real server identity.
+		t.Logf("database server: %s", version)
+	}
 
 	switch scenario {
 	case "application_service":

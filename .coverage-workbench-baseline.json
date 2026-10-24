@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "mode": "atomic",
+  "scope": "workbench",
+  "measurement": "workbench",
+  "measured_percent": 86.02,
+  "minimum_percent": 85.02,
+  "allowed_drop_pp": 1.0,
+  "target_percent": 95.0,
+  "covered_statements": 320,
+  "total_statements": 372,
+  "go_version": "go1.26.0",
+  "definition": "one Go module with -coverpkg=./...; nested modules are separate scopes"
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/goravel/framework/validation"
 	"github.com/goravel/framework/view"
 	"github.com/goravel/gin"
+	"github.com/goravel/postgres"
 	"github.com/goravel/sqlite"
 
 	packageapi "github.com/gorazana/package-skeleton"
@@ -20,6 +21,7 @@ func Providers() []foundation.ServiceProvider {
 		&log.ServiceProvider{},
 		&database.ServiceProvider{},
 		&sqlite.ServiceProvider{},
+		&postgres.ServiceProvider{},
 		&validation.ServiceProvider{},
 		&view.ServiceProvider{},
 		&http.ServiceProvider{},

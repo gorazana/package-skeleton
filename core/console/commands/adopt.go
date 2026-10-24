@@ -59,10 +59,10 @@ func (c *Adopt) Handle(ctx console.Context) error {
 			return errors.New("source ownership requires interactive confirmation or --yes; use --dry-run --json to inspect first")
 		}
 		ui := terminal.New(input, output, policy)
-		if err := ui.Summary("Application-owned source", []terminal.Row{{Label: "Module", Value: plan.Module}, {Label: "Destination", Value: plan.Target}, {Label: "Files", Value: strconv.Itoa(len(plan.Files))}, {Label: "Updates", Value: "Go module upgrades will not overwrite this local copy."}, {Label: "Responsibility", Value: "Your application now maintains these sources and their tests."}, {Label: "License", Value: "The existing package licence is retained."}}); err != nil {
+		if err := ui.Summary("Application-owned source", []terminal.Row{{Label: "Module", Value: plan.Module}, {Label: "Destination", Value: plan.Target}, {Label: "Files", Value: strconv.Itoa(len(plan.Files))}, {Label: "Updates", Value: "Package upgrades will not overwrite this local copy."}, {Label: "Responsibility", Value: "Your app now maintains this code and its tests."}, {Label: "License", Value: "The existing package licence is retained."}}); err != nil {
 			return err
 		}
-		yes, err := ui.Confirm(ctx, "Adopt this complete source tree?", false)
+		yes, err := ui.WithHint("Your app will then own and maintain this code; package updates will no longer change it. Choose No if unsure.").Confirm(ctx, "Copy the full package source into your app now?", false)
 		if errors.Is(err, terminal.ErrCancelled) || err == nil && !yes {
 			ctx.Comment("Cancelled. No source files changed.")
 			return nil

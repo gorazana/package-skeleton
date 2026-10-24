@@ -96,10 +96,13 @@ func runExperience(ctx context.Context, source string, options scaffold.Options,
 		}
 	}
 	ui := &formPresenter{UI: terminal.New(input, output, policy), previewOnly: options.DryRun}
-	if err := ui.Line("GORAZANA  /  Package studio"); err != nil {
-		return err
-	}
-	if err := ui.Line("Build on Goravel. Own what you build. Changes are previewed before confirmation."); err != nil {
+	// Start on a clearly separated block: the studio usually follows git clone
+	// or go run output in the same terminal.
+	if err := ui.Banner("GORAZANA · Package studio",
+		"Create your own Goravel package from this template.",
+		"A few questions follow; each one explains what it means.",
+		"You will see a summary before anything is written. Press Ctrl+C or type :cancel to stop at any time.",
+	); err != nil {
 		return err
 	}
 	return configureExperience(ctx, source, answers{identityInput: identity, options: options, packageDerived: options.Package == "", outputDerived: options.Output == ""}, ui, scaffold.Generate)
@@ -110,12 +113,29 @@ type formPresenter struct {
 	previewOnly bool
 }
 
+// Families describe what a package is for, in the words of its user.
+var familyChoices = []terminal.Option{
+	{Label: "Goravel package (recommended)", Value: "framework", Help: "Adds a feature to Goravel apps: settings, routes, database tables and commands, plus a test app."},
+	{Label: "Plain Go library", Value: "library", Help: "Reusable Go code that works in any Go project; it does not need Goravel."},
+	{Label: "Web API", Value: "api", Help: "Adds HTTP endpoints (routes, controllers, input validation) to a Goravel app; no database example."},
+	{Label: "Business module", Value: "domain", Help: "A complete feature such as billing or inventory: services, routes and database tables."},
+	{Label: "Admin panel backend", Value: "admin", Help: "Like a business module, with a place reserved for admin screens you add later."},
+	{Label: "Service connector", Value: "adapter", Help: "Connects Goravel to an outside service (payments, email, storage); starts with no examples."},
+	{Label: "Developer tool", Value: "tool", Help: "Adds Artisan console commands for developers; no routes or database."},
+}
+
+var deliveryChoices = []terminal.Option{
+	{Label: "Go dependency, apps may copy chosen files (recommended)", Value: "hybrid", Help: "Apps install and update it with go get, and can copy files like settings to customise them."},
+	{Label: "Go dependency only", Value: "embedded", Help: "Apps install and update it with go get; nothing is ever copied into the app."},
+	{Label: "Copy all the code into each app", Value: "application-owned", Help: "Installing gives the app its own editable copy of the code; updates are then up to the app."},
+}
+
 func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 	o := &state.options
 	if state.customModule {
-		value, err := p.Input(ctx, "Go module path", o.Module, func(value string) error {
+		value, err := p.WithHint("The full import path people will use, for example example.com/team/billing.").Input(ctx, "Go module path", o.Module, func(value string) error {
 			if !strings.Contains(value, "/") {
-				return errors.New("enter a complete Go module path")
+				return errors.New("enter a complete Go module path, such as example.com/team/billing")
 			}
 			return nil
 		})
@@ -125,25 +145,27 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		o.Module = value
 		state.repository = moduleRepository(value)
 	} else {
+		ownerHint := "This becomes part of the import path github.com/<account>/<name>. Nothing is created on GitHub. Keep gorazana for a Gorazana package."
+		nameHint := "A short lowercase name for the package and its GitHub repository, such as billing or media."
 		if p.Mode() == terminal.Rich {
 			if err := p.Form(ctx, huh.NewGroup(
-				huh.NewInput().Title("GitHub account or organization").Description("Used in the Go module path; no account or repository is created.").Value(&state.owner).Validate(validateOwner),
-				huh.NewInput().Title("Repository name").Description("Short names such as media, audit or billing are recommended.").Value(&state.repository).Validate(func(value string) error {
+				huh.NewInput().Title("Your GitHub account or organization").Description(ownerHint).Value(&state.owner).Validate(validateOwner),
+				huh.NewInput().Title("Package name").Description(nameHint).Value(&state.repository).Validate(func(value string) error {
 					if !validRepository(value) {
 						return errors.New(repositoryRequirements)
 					}
 					return nil
 				}),
-			).Title("01 / Package identity")); err != nil {
+			).Title("Step 1 of 4 · Name your package")); err != nil {
 				return err
 			}
 		} else {
-			owner, err := p.Input(ctx, "GitHub account or organization", state.owner, validateOwner)
+			owner, err := p.WithHint("Step 1 of 4 · Name your package.\n"+ownerHint).Input(ctx, "Your GitHub account or organization", state.owner, validateOwner)
 			if err != nil {
 				return err
 			}
 			state.owner = owner
-			repository, err := p.Input(ctx, "Repository name", state.repository, func(value string) error {
+			repository, err := p.WithHint(nameHint).Input(ctx, "Package name", state.repository, func(value string) error {
 				if !validRepository(value) {
 					return errors.New(repositoryRequirements)
 				}
@@ -159,20 +181,23 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 	if state.packageDerived {
 		o.Package = suggestedPackage(state.repository)
 	}
+	identifierHint := "The name used in Go code, for example " + o.Package + ".Service. The suggestion is usually right."
+	describeHint := "One sentence shown in the README, for example \"Invoices and payments for Goravel apps\"."
+	authorHint := "Your name or your team's name, shown as the maintainer."
 	if p.Mode() == terminal.Rich {
 		if err := p.Form(ctx, huh.NewGroup(
-			huh.NewInput().Title("Go package identifier").Value(&o.Package),
-			huh.NewInput().Title("Description").Value(&o.Description),
-			huh.NewInput().Title("Maintainer").Value(&o.Author),
-		).Title("02 / Public contract")); err != nil {
+			huh.NewInput().Title("Go package name").Description(identifierHint).Value(&o.Package),
+			huh.NewInput().Title("Short description").Description(describeHint).Value(&o.Description),
+			huh.NewInput().Title("Author or team").Description(authorHint).Value(&o.Author),
+		).Title("Step 2 of 4 · Describe it")); err != nil {
 			return err
 		}
 	} else {
 		for _, question := range []struct {
-			label string
-			value *string
-		}{{"Go package identifier", &o.Package}, {"Description", &o.Description}, {"Maintainer", &o.Author}} {
-			answer, err := p.Input(ctx, question.label, *question.value, nil)
+			label, hint string
+			value       *string
+		}{{"Go package name", "Step 2 of 4 · Describe it.\n" + identifierHint, &o.Package}, {"Short description", describeHint, &o.Description}, {"Author or team", authorHint, &o.Author}} {
+			answer, err := p.WithHint(question.hint).Input(ctx, question.label, *question.value, nil)
 			if err != nil {
 				return err
 			}
@@ -184,15 +209,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 	if family == "" {
 		family = "framework"
 	}
-	value, err := p.Select(ctx, "Package family", []terminal.Option{
-		{Label: "Framework integration — native Goravel provider and workbench", Value: "framework"},
-		{Label: "Go library — dependency-free core, no Goravel runtime", Value: "library"},
-		{Label: "API package — HTTP endpoints and request validation", Value: "api"},
-		{Label: "Domain module — services, HTTP and database examples", Value: "domain"},
-		{Label: "Admin backend — domain foundation with frontend extension points", Value: "admin"},
-		{Label: "Infrastructure adapter — lean native service integration", Value: "adapter"},
-		{Label: "Developer tool — business commands without database or HTTP", Value: "tool"},
-	}, family)
+	value, err := p.WithHint("Step 3 of 4 · Choose what you are building. This picks sensible starting code; you can add or remove code later.").Select(ctx, "What kind of package is this?", familyChoices, family)
 	if err != nil {
 		return err
 	}
@@ -208,7 +225,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		o.PublishGroups = []string{}
 		o.WithMigrations = false
 		if o.InPlace {
-			if err := p.Line("A plain Go library is created in a new folder; the framework template is preserved."); err != nil {
+			if err := p.Line("A plain Go library is created in a new folder, so this Goravel template stays unchanged."); err != nil {
 				return err
 			}
 			o.InPlace = false
@@ -218,11 +235,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		if delivery == "" {
 			delivery = "hybrid"
 		}
-		delivery, err = p.Select(ctx, "Default installation and ownership", []terminal.Option{
-			{Label: "Managed dependency plus selected publishable resources", Value: "hybrid"},
-			{Label: "Embedded Go dependency; no resource publishing", Value: "embedded"},
-			{Label: "Application-owned local source module at installation", Value: "application-owned"},
-		}, delivery)
+		delivery, err = p.WithHint("How apps receive your package. Choose the recommended option if unsure.").Select(ctx, "How should apps install it?", deliveryChoices, delivery)
 		if err != nil {
 			return err
 		}
@@ -231,7 +244,11 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		if err != nil {
 			return err
 		}
-		components, err = p.MultiSelect(ctx, "Optional business examples", []terminal.Option{{Label: "HTTP routes, controller and validation", Value: "http"}, {Label: "Database model, migration, action and query", Value: "database"}, {Label: "Business Artisan command example", Value: "commands"}}, components)
+		components, err = p.WithHint("Working example code to start from. Keep, change or delete it later. Already ticked: the usual examples for your package type.").MultiSelect(ctx, "Which example code should be included?", []terminal.Option{
+			{Label: "Web route", Value: "http", Help: "an HTTP endpoint with a controller and input checks"},
+			{Label: "Database", Value: "database", Help: "a table (migration), a model, and code to save and find records"},
+			{Label: "Console command", Value: "commands", Help: "an example Artisan command"},
+		}, components)
 		if err != nil {
 			return err
 		}
@@ -239,9 +256,9 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		o.Components = components
 		nativeChoices := []terminal.Option{}
 		for _, capability := range scaffold.NativeCatalogue() {
-			nativeChoices = append(nativeChoices, terminal.Option{Label: capability.Name + " — " + capability.Description, Value: capability.Name})
+			nativeChoices = append(nativeChoices, terminal.Option{Label: capability.Name, Value: capability.Name, Help: capability.Description})
 		}
-		native, err := p.MultiSelect(ctx, "Native Goravel services used by this package", nativeChoices, o.Native)
+		native, err := p.WithHint("Tick only the built-in Goravel services your code will call, such as cache or log. Apps using your package must have them set up. If unsure, tick nothing: you can add them later.").MultiSelect(ctx, "Which Goravel services will your package use?", nativeChoices, o.Native)
 		if err != nil {
 			return err
 		}
@@ -263,9 +280,13 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 					groups = append(groups, "migrations")
 				}
 			}
-			choices := []terminal.Option{{Label: "Configuration defaults", Value: "config"}, {Label: "Service provider override", Value: "provider"}, {Label: "Editable generation stubs", Value: "stubs"}}
+			choices := []terminal.Option{
+				{Label: "Settings file", Value: "config", Help: "lets apps change options such as names, limits and switches"},
+				{Label: "Service provider", Value: "provider", Help: "advanced: lets apps change how the package starts up"},
+				{Label: "Text templates", Value: "stubs", Help: "lets apps reword messages the package produces"},
+			}
 			if database {
-				choices = append(choices, terminal.Option{Label: "Database migrations (never executed by setup)", Value: "migrations"})
+				choices = append(choices, terminal.Option{Label: "Database migrations", Value: "migrations", Help: "lets apps edit the table definitions; never run automatically"})
 			} else {
 				kept := []string{}
 				for _, group := range groups {
@@ -275,7 +296,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 				}
 				groups = kept
 			}
-			groups, err = p.MultiSelect(ctx, "Resources consumers may publish and own", choices, groups)
+			groups, err = p.WithHint("Apps can copy these files into their own project and edit them, without changing your package. The usual choices are already ticked.").MultiSelect(ctx, "Which files may apps copy and customise?", choices, groups)
 			if err != nil {
 				return err
 			}
@@ -283,7 +304,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 			o.PublishGroups = groups
 		}
 		if database {
-			enabled, err := p.Confirm(ctx, "Register example migrations by default? (does not execute them)", o.WithMigrations)
+			enabled, err := p.WithHint("If yes, apps get the example table automatically the next time they run their own migrations. Setup never changes a database by itself. Choose No if unsure.").Confirm(ctx, "Switch on the example database table by default?", o.WithMigrations)
 			if err != nil {
 				return err
 			}
@@ -295,7 +316,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		if o.Profile.Delivery == scaffold.DeliveryApplicationOwned {
 			o.AllowSourceOwnership = true
 		} else {
-			allowed, err := p.Confirm(ctx, "Allow consumers to adopt the complete source into a local module?", o.AllowSourceOwnership)
+			allowed, err := p.WithHint("If yes, apps get a command that copies all of your package's code into the app so they can edit it freely. Choose No if unsure.").Confirm(ctx, "Allow apps to take over the full source code later?", o.AllowSourceOwnership)
 			if err != nil {
 				return err
 			}
@@ -307,7 +328,10 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		mode = "in-place"
 	}
 	if o.Profile.Family != scaffold.FamilyLibrary {
-		mode, err = p.Select(ctx, "Where should the generated package live?", []terminal.Option{{Label: "Configure this checkout in place (preserve Git history)", Value: "in-place"}, {Label: "Create a new folder (preserve this template)", Value: "copy"}}, mode)
+		mode, err = p.WithHint("Step 4 of 4 · If you cloned this template just for your new package, choose this folder.").Select(ctx, "Where should your package be created?", []terminal.Option{
+			{Label: "Right here, in this folder", Value: "in-place", Help: "turns this copy of the template into your package (keeps Git history)"},
+			{Label: "In a new, separate folder", Value: "copy", Help: "leaves this template untouched"},
+		}, mode)
 		if err != nil {
 			return err
 		}
@@ -319,7 +343,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		if o.Output == "" || state.outputDerived {
 			o.Output = filepath.Join("..", state.repository)
 		}
-		value, err = p.Input(ctx, "New package folder", o.Output, nil)
+		value, err = p.WithHint("The new folder must not exist yet. A relative path such as ../billing is created next to this folder.").Input(ctx, "Folder for the new package", o.Output, nil)
 		if err != nil {
 			return err
 		}
@@ -328,29 +352,69 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 	}
 	return nil
 }
-func (p *formPresenter) Review(ctx context.Context, r scaffold.Result) (string, error) {
-	mode := "new folder"
-	if r.InPlace {
-		mode = "in-place; existing Git history preserved"
+
+func yesNo(value bool) string {
+	if value {
+		return "yes"
 	}
-	rows := []terminal.Row{{Label: "Module", Value: r.Module}, {Label: "Package", Value: r.Package}, {Label: "Family / delivery", Value: string(r.Family) + " / " + string(r.Delivery)}, {Label: "Components", Value: strings.Join(r.Components, ", ")}, {Label: "Complete source ownership", Value: strconv.FormatBool(r.AllowSourceOwnership)}, {Label: "Destination", Value: r.Output}, {Label: "Write mode", Value: mode}, {Label: "Files", Value: strconv.Itoa(len(r.Files))}, {Label: "Publishable", Value: strings.Join(r.PublishGroups, ", ")}, {Label: "Host services", Value: strings.Join(r.Native, ", ")}, {Label: "Database execution", Value: "NEVER performed by setup"}}
-	if err := p.Summary("Validated package plan", rows); err != nil {
+	return "no"
+}
+
+func listOrNone(values []string) string {
+	if len(values) == 0 {
+		return "none"
+	}
+	return strings.Join(values, ", ")
+}
+
+func choiceLabel(choices []terminal.Option, value string) string {
+	for _, choice := range choices {
+		if choice.Value == value {
+			return choice.Label
+		}
+	}
+	return value
+}
+
+func (p *formPresenter) Review(ctx context.Context, r scaffold.Result) (string, error) {
+	location := r.Output + " (new folder)"
+	if r.InPlace {
+		location = r.Output + " (this folder; Git history kept)"
+	}
+	rows := []terminal.Row{
+		{Label: "Import path", Value: r.Module},
+		{Label: "Go package name", Value: r.Package},
+		{Label: "Package type", Value: choiceLabel(familyChoices, string(r.Family)) + " (" + string(r.Family) + ")"},
+		{Label: "Installed as", Value: choiceLabel(deliveryChoices, string(r.Delivery)) + " (" + string(r.Delivery) + ")"},
+		{Label: "Example code", Value: listOrNone(r.Components)},
+		{Label: "Files apps may copy", Value: listOrNone(r.PublishGroups)},
+		{Label: "Goravel services used", Value: listOrNone(r.Native)},
+		{Label: "Apps may take over code", Value: yesNo(r.AllowSourceOwnership)},
+		{Label: "Location", Value: location},
+		{Label: "Files to write", Value: strconv.Itoa(len(r.Files))},
+		{Label: "Database changes", Value: "none — setup never runs migrations"},
+	}
+	if err := p.Summary("Please check your choices", rows); err != nil {
 		return "", err
 	}
-	label := "Create this package"
+	label := "Create the package"
 	if r.InPlace {
-		label = "Configure this checkout"
+		label = "Create the package in this folder"
 	}
 	if p.previewOnly {
-		label = "Finish preview — no files will be written"
+		label = "Finish the preview (nothing is written)"
 	}
-	return p.Select(ctx, "Review this plan", []terminal.Option{{Label: "Cancel — leave everything unchanged", Value: "cancel"}, {Label: "Edit package choices", Value: "edit"}, {Label: label, Value: "apply"}}, "cancel")
+	return p.WithHint("Nothing has been written yet.").Select(ctx, "Ready?", []terminal.Option{
+		{Label: "Cancel and exit", Value: "cancel", Help: "nothing is changed"},
+		{Label: "Go back and change my answers", Value: "edit"},
+		{Label: label, Value: "apply"},
+	}, "cancel")
 }
 func (p *formPresenter) Invalid(ctx context.Context, cause error) error {
-	if err := p.Line("Cannot apply this configuration: " + cause.Error()); err != nil {
+	if err := p.Line("These answers cannot be used together: " + cause.Error()); err != nil {
 		return err
 	}
-	retry, err := p.Confirm(ctx, "Edit your choices?", true)
+	retry, err := p.Confirm(ctx, "Go back and change your answers?", true)
 	if err != nil {
 		return err
 	}
@@ -361,10 +425,11 @@ func (p *formPresenter) Invalid(ctx context.Context, cause error) error {
 }
 func (p *formPresenter) Done(r scaffold.Result) error {
 	if r.DryRun {
-		return p.Line("Preview complete. No files changed.")
+		return p.Line("Preview finished. No files were changed.")
 	}
-	if err := p.Summary("Package created", []terminal.Row{{Label: "Module", Value: r.Module}, {Label: "Folder", Value: r.Output}, {Label: "Next", Value: "Review README.md and run the documented verification command."}}); err != nil {
-		return err
+	next := "Open README.md for next steps, then run make test to check everything works."
+	if r.Family == scaffold.FamilyLibrary {
+		next = "cd into the folder, read README.md, then run make test."
 	}
-	return nil
+	return p.Summary("Your package is ready", []terminal.Row{{Label: "Import path", Value: r.Module}, {Label: "Folder", Value: r.Output}, {Label: "Next", Value: next}})
 }
