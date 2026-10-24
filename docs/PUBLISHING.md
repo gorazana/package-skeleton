@@ -31,14 +31,14 @@ An application provider or Go migration is compiled code. The framework cannot e
 For users invoking native publishing directly:
 
 ```sh
-go run . artisan vendor:publish --package=github.com/elcomware/goravel-package-skeleton --tag=skeleton-provider
-go run . artisan package:install github.com/elcomware/goravel-package-skeleton@main
+go run . artisan vendor:publish --package=github.com/gorazana/package-skeleton --tag=skeleton-provider
+go run . artisan package:install github.com/gorazana/package-skeleton@main
 ```
 
 Use the installed version or chosen revision instead of `@main` for a released package. When using a local replace directive, direct local setup execution is also possible from the host:
 
 ```sh
-go run github.com/elcomware/goravel-package-skeleton/setup install --main-path="$(go list -m)"
+go run github.com/gorazana/package-skeleton/setup install --main-path="$(go list -m)"
 ```
 
 The `--main-path` value is the consuming application's module from its `go.mod`;
@@ -60,7 +60,7 @@ Once a migration has been applied, keep its signature and historical table defin
 ## Uninstall
 
 ```sh
-go run . artisan package:uninstall github.com/elcomware/goravel-package-skeleton
+go run . artisan package:uninstall github.com/gorazana/package-skeleton
 ```
 
 Uninstall deactivates provider and example migration registrations. Published configuration, providers, stubs, and migrations remain application-owned files. It never rolls back or drops data. Retained Go files can still import the module, so `go mod tidy` may legitimately retain that dependency until the application removes those imports itself.
