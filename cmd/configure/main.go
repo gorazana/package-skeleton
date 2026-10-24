@@ -46,6 +46,8 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	flags.StringVar(&options.Output, "output", "", "Create a copy in a new directory outside this source; its parent must exist")
 	flags.StringVar(&options.Description, "description", "", "Package description (defaults from template.json)")
 	flags.StringVar(&options.Author, "author", "", "Package author (defaults from template.json)")
+	flags.StringVar((*string)(&options.Profile.Family), "family", "", "Package family: library, framework, api, admin, domain, adapter, tool; only framework currently generates")
+	flags.StringVar((*string)(&options.Profile.Delivery), "delivery", "", "Package delivery: embedded, hybrid, application-owned; only hybrid currently generates")
 	flags.BoolVar(&options.WithMigrations, "with-migrations", false, "Enable the example migration by default; never run it automatically")
 	flags.BoolVar(&options.DryRun, "dry-run", false, "Validate all files and print the planned result without writing")
 	flags.BoolVar(&options.InPlace, "in-place", false, "Configure this folder and remove template-only files (default for the wizard and --yes)")
