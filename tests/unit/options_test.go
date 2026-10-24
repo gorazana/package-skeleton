@@ -8,7 +8,7 @@ import (
 	"github.com/goravel/framework/config"
 	"github.com/goravel/framework/contracts/http"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
+	packageapi "github.com/gorazana/package-skeleton"
 )
 
 func testConfig(t *testing.T, values map[string]any) *config.Application {
