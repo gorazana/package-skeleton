@@ -216,6 +216,16 @@ type inPlaceTransaction struct {
 	installed   []originalPath
 	createdDirs []originalPath
 	removedDirs []originalPath
+	// fault, when set by crash-consistency tests, fails the named step as if
+	// the operating system had refused it. It is nil in normal operation.
+	fault func(step string) error
+}
+
+func (tx *inPlaceTransaction) step(name string) error {
+	if tx.fault == nil {
+		return nil
+	}
+	return tx.fault(name)
 }
 
 func publishInPlace(root *os.Root, plan inPlacePlan, files []file) error {
@@ -268,7 +278,11 @@ func (tx *inPlaceTransaction) commit() error {
 		}
 		return errors.Join(fmt.Errorf("in-place configuration failed; original files restored: %w", err), tx.root.RemoveAll(tx.directory))
 	}
-	if err := tx.root.RemoveAll(tx.directory); err != nil {
+	err := tx.step("remove backup")
+	if err == nil {
+		err = tx.root.RemoveAll(tx.directory)
+	}
+	if err != nil {
 		return fmt.Errorf("package configured, but could not remove temporary backup %s: %w", filepath.Join(tx.root.Name(), tx.directory), err)
 	}
 	return nil
@@ -282,6 +296,9 @@ func (tx *inPlaceTransaction) apply() error {
 		}
 		if !sameSnapshot(original.info, current) {
 			return fmt.Errorf("source changed during configuration: %s", original.name)
+		}
+		if err := tx.step("back up " + original.name); err != nil {
+			return fmt.Errorf("back up %s: %w", original.name, err)
 		}
 		if err := tx.root.Rename(filepath.FromSlash(original.name), filepath.FromSlash(path.Join(tx.directory, "backup", original.name))); err != nil {
 			return fmt.Errorf("back up %s: %w", original.name, err)
@@ -300,12 +317,18 @@ func (tx *inPlaceTransaction) apply() error {
 		if err != nil {
 			return err
 		}
+		if err := tx.step("install " + f.name); err != nil {
+			return fmt.Errorf("install %s: %w", f.name, err)
+		}
 		if err := tx.root.Rename(staged, filepath.FromSlash(f.name)); err != nil {
 			return fmt.Errorf("install %s: %w", f.name, err)
 		}
 		tx.installed = append(tx.installed, originalPath{f.name, info})
 	}
 	for _, directory := range tx.plan.directories {
+		if err := tx.step("remove directory " + directory.name); err != nil {
+			return err
+		}
 		removed, err := removeEmptyDirectory(tx.root, directory)
 		if err != nil {
 			return err
@@ -326,6 +349,9 @@ func (tx *inPlaceTransaction) makeParents(name string) error {
 		parent = path.Join(parent, component)
 		info, err := inspectSource(tx.root, parent)
 		if errors.Is(err, fs.ErrNotExist) {
+			if err := tx.step("create directory " + parent); err != nil {
+				return err
+			}
 			if err := tx.root.Mkdir(filepath.FromSlash(parent), 0755); err != nil {
 				return err
 			}
@@ -374,6 +400,9 @@ func (tx *inPlaceTransaction) rollback() error {
 			err = fmt.Errorf("installed path changed during rollback: %s", installed.name)
 		}
 		if err == nil {
+			err = tx.step("rollback remove " + installed.name)
+		}
+		if err == nil {
 			err = tx.root.Remove(filepath.FromSlash(installed.name))
 		}
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -381,6 +410,10 @@ func (tx *inPlaceTransaction) rollback() error {
 		}
 	}
 	for i := len(tx.createdDirs) - 1; i >= 0; i-- {
+		if err := tx.step("rollback remove directory " + tx.createdDirs[i].name); err != nil {
+			failures = append(failures, err)
+			continue
+		}
 		if _, err := removeEmptyDirectory(tx.root, tx.createdDirs[i]); err != nil {
 			failures = append(failures, err)
 		}
@@ -395,6 +428,10 @@ func (tx *inPlaceTransaction) rollback() error {
 				continue
 			}
 		}
+		if err := tx.step("rollback restore directory " + directory.name); err != nil {
+			failures = append(failures, err)
+			continue
+		}
 		if err := tx.root.Mkdir(filepath.FromSlash(directory.name), directory.info.Mode().Perm()); err != nil {
 			failures = append(failures, err)
 			continue
@@ -408,6 +445,10 @@ func (tx *inPlaceTransaction) rollback() error {
 	for _, original := range tx.backedUp {
 		if err := checkInPlaceDestination(tx.root, original.name, nil); err != nil {
 			failures = append(failures, err)
+			continue
+		}
+		if err := tx.step("rollback restore " + original.name); err != nil {
+			failures = append(failures, fmt.Errorf("restore %s: %w", original.name, err))
 			continue
 		}
 		if err := tx.root.Rename(filepath.FromSlash(path.Join(tx.directory, "backup", original.name)), filepath.FromSlash(original.name)); err != nil {

@@ -587,7 +587,17 @@ func setMigrations(data []byte, enabled bool) ([]byte, error) {
 	return output.Bytes(), nil
 }
 
-func publish(output string, files []file) error {
+func publish(output string, files []file) error { return publishWithFaults(output, files, nil) }
+
+// publishWithFaults is publish with an optional crash-consistency test hook
+// that fails a named step as if the operating system had refused it.
+func publishWithFaults(output string, files []file, fault func(step string) error) error {
+	step := func(name string) error {
+		if fault == nil {
+			return nil
+		}
+		return fault(name)
+	}
 	parent, base := filepath.Dir(output), filepath.Base(output)
 	// Recheck immediately before writes: dry-run and validation created nothing.
 	if err := validateDestination(output); err != nil {
@@ -605,6 +615,10 @@ func publish(output string, files []file) error {
 	for _, f := range files {
 		name := filepath.FromSlash(f.name)
 		if err := stageRoot.MkdirAll(filepath.Dir(name), 0755); err != nil {
+			stageRoot.Close()
+			return err
+		}
+		if err := step("stage " + f.name); err != nil {
 			stageRoot.Close()
 			return err
 		}
@@ -630,6 +644,9 @@ func publish(output string, files []file) error {
 	defer parentRoot.Close()
 	// Mkdir is the exclusive claim; unlike Rename it cannot replace an existing
 	// empty directory. Moving staged entries afterwards also works on Windows.
+	if err := step("create output"); err != nil {
+		return fmt.Errorf("create new output (existing destinations are refused): %w", err)
+	}
 	if err := parentRoot.Mkdir(base, 0755); err != nil {
 		return fmt.Errorf("create new output (existing destinations are refused): %w", err)
 	}
@@ -654,6 +671,9 @@ func publish(output string, files []file) error {
 		current, err := parentRoot.Lstat(base)
 		if err != nil || !os.SameFile(owned, current) {
 			return errors.New("output directory changed during generation")
+		}
+		if err := step("move " + e.Name()); err != nil {
+			return fmt.Errorf("publish generated files: %w", err)
 		}
 		if err := parentRoot.Rename(filepath.Join(filepath.Base(stage), e.Name()), filepath.Join(base, e.Name())); err != nil {
 			return fmt.Errorf("publish generated files: %w", err)

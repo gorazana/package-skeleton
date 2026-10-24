@@ -224,7 +224,31 @@ func validateDirectoryClaims(claims []directoryClaim) error {
 	}
 	return nil
 }
+
+// fault, when set by crash-consistency tests, fails the named step as if the
+// operating system had refused it. It is nil in normal operation.
+type fault func(step string) error
+
+func (f fault) at(step string) error {
+	if f == nil {
+		return nil
+	}
+	return f(step)
+}
+
+// run performs op unless the step is failed first, like a refused system call.
+func (f fault) run(step string, op func() error) error {
+	if err := f.at(step); err != nil {
+		return err
+	}
+	return op()
+}
+
 func applyWithClaims(directory string, changes []Change, hook func(int) error, directories []string) error {
+	return applyWithFaults(directory, changes, hook, directories, nil)
+}
+
+func applyWithFaults(directory string, changes []Change, hook func(int) error, directories []string, inject fault) error {
 	if err := validateChanges(changes); err != nil {
 		return err
 	}
@@ -270,14 +294,14 @@ func applyWithClaims(directory string, changes []Change, hook func(int) error, d
 			return fmt.Errorf("owned source directory must not exist: %s", claim.Path)
 		}
 	}
-	if err := saveJournal(root, record); err != nil {
+	if err := inject.run("save journal", func() error { return saveJournal(root, record) }); err != nil {
 		return err
 	}
 	fail := func(cause error) error {
-		if rollbackErr := rollback(directory, root, record); rollbackErr != nil {
+		if rollbackErr := rollbackWithFaults(directory, root, record, inject); rollbackErr != nil {
 			return errors.Join(cause, fmt.Errorf("recovery required; journal retained: %w", rollbackErr))
 		}
-		if err := root.Remove(journalPath); err != nil {
+		if err := inject.run("remove journal after rollback", func() error { return root.Remove(journalPath) }); err != nil {
 			return errors.Join(cause, err)
 		}
 		return cause
@@ -287,11 +311,11 @@ func applyWithClaims(directory string, changes []Change, hook func(int) error, d
 		if err := root.MkdirAll(path.Dir(claim.Path), 0755); err != nil {
 			return fail(err)
 		}
-		if err := root.Mkdir(claim.Path, 0755); err != nil {
+		if err := inject.run("claim "+claim.Path, func() error { return root.Mkdir(claim.Path, 0755) }); err != nil {
 			return fail(err)
 		}
 		claim.Created = true
-		if err := saveJournal(root, record); err != nil {
+		if err := inject.run("save claim "+claim.Path, func() error { return saveJournal(root, record) }); err != nil {
 			return fail(err)
 		}
 	}
@@ -314,15 +338,18 @@ func applyWithClaims(directory string, changes []Change, hook func(int) error, d
 		if equalImage(change.Before, change.After) {
 			continue
 		}
+		if err := inject.at("write " + change.Path); err != nil {
+			return fail(err)
+		}
 		if err := writeImage(root, change.Path, change.After, !change.Before.Exists); err != nil {
 			return fail(err)
 		}
 	}
 	record.Committed = true
-	if err := saveJournal(root, record); err != nil {
+	if err := inject.run("commit journal", func() error { return saveJournal(root, record) }); err != nil {
 		return fail(err)
 	}
-	if err := root.Remove(journalPath); err != nil {
+	if err := inject.run("remove committed journal", func() error { return root.Remove(journalPath) }); err != nil {
 		return fmt.Errorf("changes committed; recovery can safely clean the completed journal: %w", err)
 	}
 	return nil
@@ -374,6 +401,10 @@ func writeImage(root *os.Root, name string, image Image, exclusive bool) error {
 	return root.Rename(temporary, name)
 }
 func rollback(directory string, root *os.Root, record journal) error {
+	return rollbackWithFaults(directory, root, record, nil)
+}
+
+func rollbackWithFaults(directory string, root *os.Root, record journal, inject fault) error {
 	// Preflight the entire rollback before touching any user file.
 	for _, change := range record.Changes {
 		if _, err := inspect(directory, change.Path); err != nil {
@@ -396,6 +427,9 @@ func rollback(directory string, root *os.Root, record journal) error {
 		if equalImage(current, change.Before) {
 			continue
 		}
+		if err := inject.at("restore " + change.Path); err != nil {
+			return err
+		}
 		if err := writeImage(root, change.Path, change.Before, !current.Exists); err != nil {
 			return err
 		}
@@ -403,7 +437,7 @@ func rollback(directory string, root *os.Root, record journal) error {
 	for i := len(record.Directories) - 1; i >= 0; i-- {
 		claim := record.Directories[i]
 		if claim.Created {
-			if err := removeEmptyClaim(root, claim.Path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			if err := inject.run("release claim "+claim.Path, func() error { return removeEmptyClaim(root, claim.Path) }); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("owned directory retained (possibly contains later files): %s: %w", claim.Path, err)
 			}
 		}
