@@ -2,7 +2,7 @@
 package metadata
 
 const (
-	Module         = "github.com/elcomware/goravel-package-skeleton"
+	Module         = "github.com/gorazana/package-skeleton"
 	Name           = "skeleton"
 	Provider       = "SkeletonServiceProvider"
 	WithMigrations = false
