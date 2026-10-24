@@ -11,7 +11,7 @@ import (
 	"os"
 	"os/signal"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 func main() {
