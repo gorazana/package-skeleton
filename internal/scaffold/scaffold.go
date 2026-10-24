@@ -349,6 +349,7 @@ func collect(root *os.Root, config manifest, result Result) ([]file, error) {
 				var declaration map[string]any
 				if err := json.Unmarshal(data, &declaration); err != nil { return fmt.Errorf("package declaration: %w",err) }
 				declaration["capabilities"] = result.Native
+				declaration["publish_groups"] = result.PublishGroups
 				data, err = json.MarshalIndent(declaration, "", "  ")
 				if err != nil { return err }
 				data = append(data, '\n')
