@@ -7,7 +7,7 @@ import (
 	contractsroute "github.com/goravel/framework/contracts/route"
 	frameworkroute "github.com/goravel/framework/route"
 
-	packageconfig "github.com/elcomware/goravel-package-skeleton/config"
+	packageconfig "github.com/gorazana/package-skeleton/config"
 )
 
 func TestDisabledRoutesDoNotRequireHTTPFacilities(t *testing.T) {
