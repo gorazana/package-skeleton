@@ -1,6 +1,6 @@
 package services
 
-import "github.com/elcomware/goravel-package-skeleton/workbench/app/facades"
+import "github.com/gorazana/package-skeleton/workbench/app/facades"
 
 const GreetingBinding = "workbench.greeting"
 
