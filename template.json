@@ -1,7 +1,7 @@
 {
   "version": 1,
   "source": {
-    "module": "github.com/elcomware/goravel-package-skeleton",
+    "module": "github.com/gorazana/package-skeleton",
     "package": "skeleton",
     "provider": "SkeletonServiceProvider"
   },
