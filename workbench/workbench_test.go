@@ -19,16 +19,16 @@ import (
 	frameworkfacades "github.com/goravel/framework/facades"
 	"github.com/goravel/framework/support/color"
 
-	packageapi "github.com/elcomware/goravel-package-skeleton"
-	"github.com/elcomware/goravel-package-skeleton/contracts"
-	packageactions "github.com/elcomware/goravel-package-skeleton/core/actions"
-	packagequeries "github.com/elcomware/goravel-package-skeleton/core/queries"
-	packagemigrations "github.com/elcomware/goravel-package-skeleton/database/migrations"
-	packagefacades "github.com/elcomware/goravel-package-skeleton/facades"
-	appfacades "github.com/elcomware/goravel-package-skeleton/workbench/app/facades"
-	"github.com/elcomware/goravel-package-skeleton/workbench/app/models"
-	"github.com/elcomware/goravel-package-skeleton/workbench/app/services"
-	"github.com/elcomware/goravel-package-skeleton/workbench/bootstrap"
+	packageapi "github.com/gorazana/package-skeleton"
+	"github.com/gorazana/package-skeleton/contracts"
+	packageactions "github.com/gorazana/package-skeleton/core/actions"
+	packagequeries "github.com/gorazana/package-skeleton/core/queries"
+	packagemigrations "github.com/gorazana/package-skeleton/database/migrations"
+	packagefacades "github.com/gorazana/package-skeleton/facades"
+	appfacades "github.com/gorazana/package-skeleton/workbench/app/facades"
+	"github.com/gorazana/package-skeleton/workbench/app/models"
+	"github.com/gorazana/package-skeleton/workbench/app/services"
+	"github.com/gorazana/package-skeleton/workbench/bootstrap"
 )
 
 // Goravel 1.18 owns a process-global application and driver facades. A fresh
