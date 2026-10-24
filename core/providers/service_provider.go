@@ -82,6 +82,7 @@ func (*SkeletonServiceProvider) Boot(app foundation.Application) {
 		panic(fmt.Errorf("initialize %s package resources: %w", metadata.Name, err))
 	}
 	for tag, paths := range host.Groups() {
+		if !metadata.CanPublish(tag) { continue }
 		app.Publishes(metadata.Module, paths, metadata.Name+"-"+tag)
 	}
 	if opts.CommandsEnabled {
