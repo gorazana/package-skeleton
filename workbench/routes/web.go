@@ -3,8 +3,8 @@ package routes
 import (
 	"github.com/goravel/framework/facades"
 
-	"github.com/elcomware/goravel-package-skeleton/workbench/app/http/controllers"
-	"github.com/elcomware/goravel-package-skeleton/workbench/app/services"
+	"github.com/gorazana/package-skeleton/workbench/app/http/controllers"
+	"github.com/gorazana/package-skeleton/workbench/app/services"
 )
 
 func Web() {
