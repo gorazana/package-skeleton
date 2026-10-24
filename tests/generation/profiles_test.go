@@ -31,6 +31,7 @@ func TestGeneratedFamilyDeliveryMatrix(t *testing.T) {
 		}
 		for _, delivery := range modes {
 			t.Run(string(family)+"/"+string(delivery), func(t *testing.T) {
+				t.Parallel()
 				output := filepath.Join(t.TempDir(), "package")
 				result, err := scaffold.Generate(source, scaffold.Options{Module: "example.com/profiles/" + string(family) + "-" + string(delivery), Package: "parcel", Output: output, Profile: scaffold.Profile{Family: family, Delivery: delivery}})
 				if err != nil {

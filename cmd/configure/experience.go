@@ -237,11 +237,11 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		}
 		o.ComponentsSelected = true
 		o.Components = components
-		native, err := p.MultiSelect(ctx, "Native Goravel services used by this package", []terminal.Option{
-			{Label: "Configuration", Value: "config"}, {Label: "Logging", Value: "log"}, {Label: "Cache", Value: "cache"}, {Label: "Authentication", Value: "auth"}, {Label: "Authorization policies", Value: "gate"},
-			{Label: "ORM and transactions", Value: "orm"}, {Label: "Events", Value: "event"}, {Label: "Queues", Value: "queue"}, {Label: "File storage", Value: "storage"}, {Label: "Scheduler", Value: "schedule"},
-			{Label: "Mail", Value: "mail"}, {Label: "Validation", Value: "validation"}, {Label: "HTTP routing", Value: "route"}, {Label: "Password hashing", Value: "hash"}, {Label: "Encryption", Value: "crypt"},
-		}, o.Native)
+		nativeChoices := []terminal.Option{}
+		for _, capability := range scaffold.NativeCatalogue() {
+			nativeChoices = append(nativeChoices, terminal.Option{Label: capability.Name + " — " + capability.Description, Value: capability.Name})
+		}
+		native, err := p.MultiSelect(ctx, "Native Goravel services used by this package", nativeChoices, o.Native)
 		if err != nil {
 			return err
 		}
