@@ -194,6 +194,16 @@ func (d dialogue) askOptions(state *answers) error {
 		}
 		*question.value = value
 	}
+	familyDefault := string(options.Profile.Family)
+	if familyDefault == "" { familyDefault = "framework" }
+	family, err := d.ask("Package family (library/framework/api/admin/domain/adapter/tool)", familyDefault)
+	if err != nil { return err }
+	options.Profile.Family = scaffold.PackageFamily(strings.ToLower(strings.TrimSpace(family)))
+	deliveryDefault := string(options.Profile.Delivery)
+	if deliveryDefault == "" { deliveryDefault = "hybrid" }
+	delivery, err := d.ask("Delivery (embedded/hybrid/application-owned)", deliveryDefault)
+	if err != nil { return err }
+	options.Profile.Delivery = scaffold.DeliveryMode(strings.ToLower(strings.TrimSpace(delivery)))
 	value, err := d.askMigrations(options.WithMigrations)
 	if err != nil {
 		return err
@@ -237,7 +247,7 @@ func (d dialogue) summary(result scaffold.Result) error {
 		migrations = "enabled by default; never run automatically"
 	}
 	facade := scaffold.FacadeName(result.Package)
-	if _, err := fmt.Fprintf(d.output, "\n%s\n  Module: %s\n  Go package: %s\n  Provider: %s.ServiceProvider\n  Facade: facades.%s()\n  Folder: %s\n  Mode: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), result.Module, result.Package, result.Package, facade, result.Output, mode, result.Description, result.Author, migrations, len(result.Files)); err != nil {
+	if _, err := fmt.Fprintf(d.output, "\n%s\n  Module: %s\n  Go package: %s\n  Provider: %s.ServiceProvider\n  Facade: facades.%s()\n  Folder: %s\n  Mode: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Family: %s\n  Delivery: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), result.Module, result.Package, result.Package, facade, result.Output, mode, result.Description, result.Author, migrations, result.Family, result.Delivery, len(result.Files)); err != nil {
 		return err
 	}
 	if result.InPlace {
@@ -319,12 +329,12 @@ func initialRepository(source string, options scaffold.Options) string {
 	case options.Output != "":
 		repository = filepath.Base(options.Output)
 	case options.Package != "":
-		repository = "goravel-" + options.Package
+		repository = options.Package
 	default:
 		repository = filepath.Base(filepath.Clean(source))
 	}
-	if !validRepository(repository) || repository == "goravel-package-skeleton" {
-		return "goravel-example"
+	if !validRepository(repository) || repository == "package-skeleton" {
+		return "example"
 	}
 	return repository
 }
