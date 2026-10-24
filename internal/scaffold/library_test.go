@@ -8,7 +8,7 @@ import (
 )
 
 func TestEmbeddedLibraryProducesMinimalSource(t *testing.T) {
- source:=inPlaceFixture(t)
+ source:=filepath.Join("..","..")
  output:=filepath.Join(t.TempDir(),"standalone")
  result,err:=Generate(source,Options{Module:"example.com/acme/library",Package:"parcel",Output:output,Profile:Profile{Family:FamilyLibrary,Delivery:DeliveryEmbedded}})
  if err!=nil{t.Fatal(err)}
@@ -22,7 +22,7 @@ func TestEmbeddedLibraryProducesMinimalSource(t *testing.T) {
 }
 
 func TestEmbeddedLibraryRefusesInPlaceAndRespectsDryRun(t *testing.T) {
- source:=inPlaceFixture(t)
+ source:=filepath.Join("..","..")
  options:=Options{Module:"example.com/acme/library",Package:"parcel",Profile:Profile{Family:FamilyLibrary,Delivery:DeliveryEmbedded},InPlace:true}
  if _,err:=Generate(source,options);err==nil{t.Fatal("in-place library conversion accepted")}
  output:=filepath.Join(t.TempDir(),"dry-run")
