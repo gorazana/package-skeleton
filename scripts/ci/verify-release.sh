@@ -11,10 +11,17 @@ git status --short
 echo "::endgroup::"
 
 echo "::group::Identity and generated contract audit"
-test "$(sed -n 's/^module //p' go.mod | head -1)" = "github.com/gorazana/package-skeleton" || {
-  echo "This skeleton checkout has the wrong module identity" >&2
-  exit 1
-}
+python3 - <<'PY'
+import json
+from pathlib import Path
+module = next(x.removeprefix('module ').strip() for x in Path("go.mod").read_text().splitlines() if x.startswith("module "))
+manifest = json.loads(Path("package.gorazana.json").read_text())
+expected = manifest["module"]
+if expected == "{{MODULE}}":
+    expected = "github.com/gorazana/package-skeleton"  # template source identity
+if module != expected:
+    raise SystemExit(f"Go module {module!r} does not match package declaration {expected!r}")
+PY
 if git grep -n 'github.com/elcomware/goravel-package-skeleton' -- '*.go' '*.mod' '*.stub' 'template.json'; then
   echo "Former module identity detected" >&2
   exit 1
