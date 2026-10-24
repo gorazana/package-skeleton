@@ -4,8 +4,8 @@ import (
 	contractsfoundation "github.com/goravel/framework/contracts/foundation"
 	"github.com/goravel/framework/foundation"
 
-	"github.com/elcomware/goravel-package-skeleton/workbench/config"
-	"github.com/elcomware/goravel-package-skeleton/workbench/routes"
+	"github.com/gorazana/package-skeleton/workbench/config"
+	"github.com/gorazana/package-skeleton/workbench/routes"
 )
 
 // Boot uses the same application builder as a Goravel 1.18 host application.
