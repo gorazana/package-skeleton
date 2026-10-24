@@ -1,0 +1,4 @@
+# Add real maintainers or teams before enabling required code-owner review.
+# Do not leave a fictitious team here: GitHub must be able to resolve the owner.
+# * @your-organization/maintainers
+# /.github/workflows/ @your-organization/security-maintainers

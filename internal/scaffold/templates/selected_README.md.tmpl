@@ -1,0 +1,31 @@
+# {{REPOSITORY}}
+
+{{DESCRIPTION}}
+
+Module: `{{MODULE}}` · Go package: `{{PACKAGE}}` · Maintainer: {{AUTHOR}}
+
+**Family:** {{FAMILY}} · **Delivery:** {{DELIVERY}}. Exact components and publishable resources are recorded in `package.gorazana.json`.
+
+## Develop and verify
+
+```sh
+make verify
+make -C workbench verify
+go run -C workbench ./cmd/workbench serve
+```
+
+The nested workbench is a genuine Goravel 1.18 application with its own HTTP and SQLite development adapters. Those development modules are not distributed to package consumers. Package routes, ORM examples and business commands are emitted only when selected; the workbench can still expose its own greeting page.
+
+## Install
+
+```sh
+go run . artisan package:install {{MODULE}}@main
+```
+
+Use a version tag for deployed applications. Register `skeleton.ServiceProvider` through native Goravel installation; the host owns its framework drivers, configuration and database. No migration runs automatically.
+
+For hybrid packages, use `skeleton:publish --interactive` to choose author-enabled resources, preview changes and confirm. `--dry-run --json` is read-only; `--update` updates tracked unmodified resources; `--force` explicitly replaces selected edits. Embedded packages expose no publication groups.
+
+Service implementations remain replaceable through `ServiceProvider.Factory`, receiving the native `foundation.Application` and typed options. Use the host's existing cache, logging, authentication, authorization, storage and queue implementations rather than creating duplicate services.
+
+See [publishing](docs/PUBLISHING.md), [configuration](docs/CONFIGURATION.md) and [architecture](docs/ARCHITECTURE.md). The public facade and contracts are the package API; application-owned overrides are never silently overwritten by upgrades.

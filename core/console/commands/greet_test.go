@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gorazana/package-skeleton/contracts"
 	"github.com/goravel/framework/contracts/console"
+	"github.com/gorazana/package-skeleton/contracts"
 )
 
 type greetContext struct {

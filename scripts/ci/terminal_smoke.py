@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Exercise real keyboard/checkbox interactions in a pseudo-terminal (POSIX)."""
+import errno
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+if os.name != 'posix':
+    print('PTY smoke is POSIX-only; portable console decision/interaction tests run in Go on every OS.')
+    sys.exit(0)
+import fcntl
+import pty
+import termios
+
+ROOT = Path(__file__).resolve().parents[2]
+CSI = re.compile(rb'\x1b\[[0-?]*[ -/]*[@-~]')
+OSC = re.compile(rb'\x1b\][^\x07]*(?:\x07|\x1b\\)')
+SGR = re.compile(rb'\x1b\[([0-9;]*)m')
+
+
+class Session:
+    def __init__(self, command, no_color):
+        self.data = bytearray()
+        self.cursor = 0
+        self.status = None
+        self.pid, self.fd = pty.fork()
+        if self.pid == 0:
+            os.chdir(ROOT)
+            env = dict(os.environ, TERM='xterm-256color', COLORTERM='truecolor')
+            for key in ('CI','CLICOLOR_FORCE','FORCE_COLOR','NO_COLOR'):
+                env.pop(key, None)
+            if no_color:
+                env['NO_COLOR'] = '1'
+            os.execve(command[0], command, env)
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 34, 100, 0, 0))
+
+    def pump(self, duration=0.1):
+        until = time.monotonic()+duration
+        while time.monotonic()<until:
+            if select.select([self.fd], [], [], min(0.05, max(0, until-time.monotonic())))[0]:
+                try:
+                    data = os.read(self.fd, 65536)
+                except OSError as exc:
+                    if exc.errno == errno.EIO:
+                        return
+                    raise
+                if not data:
+                    return
+                self.data.extend(data)
+                # Respond to colour/background queries like a real terminal.
+                if b'\x1b]11;?' in data:
+                    os.write(self.fd, b'\x1b]11;rgb:0000/0000/0000\x07')
+                if b'\x1b]10;?' in data:
+                    os.write(self.fd, b'\x1b]10;rgb:ffff/ffff/ffff\x07')
+                if b'\x1b[6n' in data:
+                    os.write(self.fd, b'\x1b[1;1R')
+
+    def expect(self, text, timeout=20):
+        deadline=time.monotonic()+timeout
+        needle=text.encode()
+        while time.monotonic()<deadline:
+            self.pump()
+            clean=CSI.sub(b'',OSC.sub(b'',bytes(self.data[self.cursor:])))
+            if needle in clean:
+                return
+        raise AssertionError(f'Terminal did not show {text!r}. Tail:\n'+self.clean()[-5000:])
+
+    def clean(self):
+        return CSI.sub(b'',OSC.sub(b'',bytes(self.data))).decode('utf-8', errors='replace')
+
+    def send(self, keys):
+        self.cursor=len(self.data)
+        os.write(self.fd,keys)
+        self.pump(0.22)
+
+    def finish(self, allowed=(0,), timeout=15):
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline:
+            self.pump()
+            pid,status=os.waitpid(self.pid,os.WNOHANG)
+            if pid:
+                self.status=os.waitstatus_to_exitcode(status)
+                if self.status not in allowed:
+                    raise AssertionError(f'terminal exited {self.status}: {self.clean()[-4000:]}')
+                return
+        raise AssertionError('Terminal did not exit after cancellation')
+
+    def close(self):
+        if self.status is None:
+            try:
+                os.kill(self.pid,signal.SIGTERM)
+                os.waitpid(self.pid,0)
+            except ProcessLookupError:
+                pass
+        os.close(self.fd)
+
+
+def run(binary, output, no_color, complete):
+    session=Session([str(binary),'--ui=rich','--owner','gorazana','--name','terminal-smoke','--package','smoke','--output',str(output)],no_color)
+    try:
+        session.expect('01 / Package identity')
+        session.send(b'\r'); session.send(b'\r')
+        session.expect('02 / Public contract')
+        for _ in range(3):session.send(b'\r')
+        session.expect('Package family')
+        if not complete:
+            # Resize while a select is visible; cancellation must still restore
+            # the terminal and never write a package.
+            fcntl.ioctl(session.fd,termios.TIOCSWINSZ,struct.pack('HHHH',24,62,0,0))
+            os.kill(session.pid,signal.SIGWINCH)
+            session.send(b'\x03')
+            session.finish((0,130))
+        else:
+            session.send(b'\r')
+            session.expect('Default installation and ownership');session.send(b'\r')
+            session.expect('Optional business examples')
+            session.send(b' ');session.send(b'\x1b[B');session.send(b' ');session.send(b'\r')
+            session.expect('Native Goravel services used by this package')
+            session.send(b' ');session.send(b'\x1b[B');session.send(b' ');session.send(b'\r')
+            session.expect('Resources consumers may publish and own');session.send(b'\r')
+            session.expect('Allow consumers to adopt the complete source');session.send(b'\r')
+            session.expect('Where should the generated package live?');session.send(b'\r')
+            session.expect('New package folder');session.send(b'\r')
+            session.expect('Validated package plan')
+            session.expect('Review this plan');session.send(b'\r')
+            session.finish()
+            assert 'config, log' in session.clean(), 'Checkbox selections were not retained in the preview'
+            assert '[x]' in session.clean(), 'The rich form did not render selected checkboxes'
+        if output.exists():
+            raise AssertionError('Cancelled terminal flow wrote the destination')
+        if no_color:
+            for parameters in SGR.findall(bytes(session.data)):
+                codes=[int(value) for value in parameters.split(b';') if value]
+                if any(30<=value<=49 or 90<=value<=107 for value in codes):
+                    raise AssertionError('NO_COLOR output contained a colour escape')
+        print('PASS: rich checkbox/select preview and safe cancel' if complete else 'PASS: colourful selection, terminal resize and Ctrl-C cancellation')
+    finally:
+        session.close()
+
+
+def main():
+    if not (ROOT/'cmd/configure').is_dir():
+        print('Generator PTY smoke is only run in the skeleton; generated packages retain portable consumer UI tests.')
+        return
+    with tempfile.TemporaryDirectory(prefix='gorazana-terminal-') as temporary:
+        folder=Path(temporary)
+        binary=folder/'configure'
+        subprocess.run([os.environ.get('GO','go'),'build','-mod=readonly','-o',str(binary),'./cmd/configure'],cwd=ROOT,check=True)
+        run(binary,folder/'cancelled-monochrome',True,True)
+        run(binary,folder/'cancelled-colour',False,False)
+
+
+if __name__=='__main__':
+    main()

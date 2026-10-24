@@ -26,3 +26,16 @@ func TestGeneratedReadmeUsesRepositoryName(t *testing.T) {
 		})
 	}
 }
+
+func TestGeneratedGoModIsSortedAfterRepositoryTransfer(t *testing.T) {
+	source := fixture(t)
+	write(t, filepath.Join(source, "workbench/go.mod"), "module "+originalModule+"/workbench\n\ngo 1.25.0\n\nrequire (\n github.com/goravel/framework v1.18.0\n "+originalModule+" v0.0.0\n)\n\nreplace "+originalModule+" => ..\n")
+	output := filepath.Join(tempDir(t), "generated")
+	if _, err := Generate(source, Options{Module: "example.com/acme/parcel", Package: "parcel", Output: output}); err != nil {
+		t.Fatal(err)
+	}
+	got := read(t, filepath.Join(output, "workbench/go.mod"))
+	if !strings.Contains(got, "example.com/acme/parcel v0.0.0") || strings.Index(got, "example.com/acme/parcel v0.0.0") > strings.Index(got, "github.com/goravel/framework v1.18.0") {
+		t.Fatalf("generated module order is not canonical:\n%s", got)
+	}
+}

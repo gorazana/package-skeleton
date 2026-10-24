@@ -3,10 +3,10 @@ module github.com/gorazana/package-skeleton/workbench
 go 1.25.0
 
 require (
-	github.com/gorazana/package-skeleton v0.0.0
 	github.com/goravel/framework v1.18.0
 	github.com/goravel/gin v1.18.0
 	github.com/goravel/sqlite v1.18.0
+	github.com/gorazana/package-skeleton v0.0.0
 )
 
 require (
