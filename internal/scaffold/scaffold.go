@@ -164,6 +164,18 @@ func Generate(source string, options Options) (Result, error) {
 		return Result{}, err
 	}
 	result := Result{Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	if profile.Family == FamilyLibrary && profile.Delivery == DeliveryEmbedded {
+		if options.InPlace {
+			return Result{}, errors.New("library/embedded generation requires --output; in-place conversion of a framework template is unsafe")
+		}
+		library, err := libraryFiles(root, result)
+		if err != nil { return Result{}, err }
+		for _, item := range library { result.Files = append(result.Files,item.name) }
+		if !options.DryRun {
+			if err := publish(output, library); err != nil { return Result{}, err }
+		}
+		return result,nil
+	}
 	files, err := collect(root, config, result)
 	if err != nil {
 		return Result{}, err
