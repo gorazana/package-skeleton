@@ -37,10 +37,12 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	var options scaffold.Options
 	var identity identityInput
 	var interactive, yes bool
+	var nativeContracts string
 	flags := flag.NewFlagSet("configure", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	flags.StringVar(&identity.owner, "owner", "", "GitHub username or organization; prefill the wizard")
 	flags.StringVar(&identity.repository, "name", "", "Repository name, for example goravel-example; prefill the wizard")
+	flags.StringVar(&nativeContracts, "native", "", "Comma-separated host Goravel contract requirements (cache,log,auth,orm,queue,storage etc.)")
 	flags.StringVar(&options.Module, "module", "", "Advanced: full Go module path, including a custom host or /v2 suffix; replaces --owner and --name")
 	flags.StringVar(&options.Package, "package", "", "Lowercase Go package identifier (suggested from the repository name)")
 	flags.StringVar(&options.Output, "output", "", "Create a copy in a new directory outside this source; its parent must exist")
@@ -70,6 +72,11 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 			return 0
 		}
 		return 2
+	}
+	if nativeContracts != "" {
+		var parseErr error
+		options.Native, parseErr = scaffold.ParseNativeContracts(nativeContracts)
+		if parseErr != nil { fmt.Fprintln(stderr, "configure:", parseErr); return 2 }
 	}
 	if flags.NArg() != 0 {
 		fmt.Fprintln(stderr, "configure: positional arguments are not supported; use --help")
