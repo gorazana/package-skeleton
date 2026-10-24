@@ -4,14 +4,17 @@ import (
  "fmt"
  "sort"
  "strings"
+
+ "github.com/goravel/framework/contracts/binding"
 )
 
 func NativeContracts(names []string) ([]string, error) {
- allowed := map[string]bool{
-  "config": true, "log": true, "cache": true, "auth": true,
-  "gate": true, "orm": true, "event": true, "queue": true,
-  "storage": true, "schedule": true, "mail": true,
-  "validation": true, "route": true, "hash": true, "crypt": true,
+ allowed := map[string]bool{}
+ // Goravel owns the authoritative list of available native bindings.
+ // The facade names correspond to binding keys after the goravel. prefix.
+ for key := range binding.Bindings {
+  name := strings.TrimPrefix(key, "goravel.")
+  allowed[name] = true
  }
  seen := map[string]bool{}
  out := []string{}
