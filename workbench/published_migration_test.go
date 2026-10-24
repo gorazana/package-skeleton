@@ -45,7 +45,7 @@ func TestPublishedMigrationOverridesBundledExample(t *testing.T) {
 	}
 	// Point the copied host at the package under development instead of the
 	// temporary directory's parent. All publication writes stay in this host.
-	run("mod", "edit", "-replace=github.com/elcomware/goravel-package-skeleton="+filepath.Dir(source))
+	run("mod", "edit", "-replace=github.com/gorazana/package-skeleton="+filepath.Dir(source))
 	run("run", ".", "artisan", "skeleton:publish", "--tag=migrations")
 
 	migration := filepath.Join(host, "database", "migrations", "create_skeleton_records.go")
