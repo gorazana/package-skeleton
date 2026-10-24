@@ -59,7 +59,8 @@ func (p Profile) Normalize() (Profile, error) {
 // template. Never present design metadata as successful source generation.
 func (p Profile) Active() error {
  if p.Family == FamilyFramework && p.Delivery == DeliveryHybrid { return nil }
- return fmt.Errorf("profile %s/%s is specified but not implemented yet; use framework/hybrid or wait for profile-specific generator fixtures", p.Family, p.Delivery)
+ if p.Family == FamilyLibrary && p.Delivery == DeliveryEmbedded { return nil }
+ return fmt.Errorf("profile %s/%s is specified but not implemented yet; use framework/hybrid or library/embedded, or wait for profile-specific generator fixtures", p.Family, p.Delivery)
 }
 
 func (p Profile) String() string {
