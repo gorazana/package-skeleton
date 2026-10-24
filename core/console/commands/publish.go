@@ -55,6 +55,7 @@ func (*Publish) Extend() command.Extend {
 	return command.Extend{Flags: []command.Flag{
 		&command.StringFlag{Name: "tag", Value: "config", Usage: "config, provider, stubs, migrations, or all"},
 		&command.BoolFlag{Name: "force", Usage: "Explicitly overwrite existing published files"},
+		&command.BoolFlag{Name: "dry-run", Usage: "Inspect native publish targets without writing anything"},
 	}}
 }
 
@@ -108,6 +109,20 @@ func (c *Publish) Handle(ctx console.Context) error {
 				}
 			}
 		}
+	}
+	if ctx.OptionBool("dry-run") {
+		var targets []string
+		for target := range expected {
+			status := "create"
+			if _, err := os.Stat(target); err == nil {
+				status = "preserve"
+				if ctx.OptionBool("force") { status = "overwrite (explicit --force)" }
+			}
+			targets = append(targets, status+": "+target)
+		}
+		sort.Strings(targets)
+		ctx.Success("Publication preview; no resources or registrations changed:\n" + strings.Join(targets, "\n"))
+		return nil
 	}
 	for _, tag := range tags {
 		args := []string{"goravel", "artisan", "vendor:publish", "--package", metadata.Module, "--tag", metadata.Name + "-" + tag}
