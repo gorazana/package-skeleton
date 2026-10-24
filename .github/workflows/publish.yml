@@ -1,15 +1,14 @@
-name: Publish verified package
+name: Verified release
 
-# Manual and gated. Never publish on a PR, merge, or pushed tag.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Exact new semantic version (v1.2.3)"
+        description: 'Exact semantic version, for example v0.1.0 or v2.0.0-rc.1'
         type: string
         required: true
       confirmation:
-        description: "Type RELEASE to confirm tagging and publishing"
+        description: 'Type RELEASE to publish the checked main commit'
         type: string
         required: true
 
@@ -17,74 +16,94 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-package
+  group: package-release
   cancel-in-progress: false
 
 jobs:
-  publish:
-    if: vars.RELEASE_READY == 'true' && vars.ENABLE_SELF_HOSTED_CI == 'true'
-    runs-on: [self-hosted, linux, x64, gorazana]
+  verify:
+    if: vars.RELEASE_READY == 'true' && (vars.RELEASE_RUNNER_LABELS != '' || github.event.repository.private == false || vars.ENABLE_HOSTED_CI == 'true')
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER_LABELS || '["ubuntu-latest"]') }}
     timeout-minutes: 60
+    outputs:
+      sha: ${{ steps.intent.outputs.sha }}
+      version: ${{ steps.intent.outputs.version }}
+      prerelease: ${{ steps.intent.outputs.prerelease }}
+    env:
+      GOWORK: 'off'
+      GOTOOLCHAIN: local
+      PACKAGE_VERSION: ${{ inputs.version }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        if: runner.environment == 'github-hosted'
+        with:
+          go-version: '1.25.x'
+          cache-dependency-path: '**/go.sum'
+      - name: Require explicit release intent and exact source
+        id: intent
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == 'refs/heads/main' && "$CONFIRMATION" == RELEASE ]]
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
+          python3 scripts/release/guard.py --version "$PACKAGE_VERSION" --sha "$GITHUB_SHA" > "$RUNNER_TEMP/release-intent.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data=json.loads((Path(os.environ['RUNNER_TEMP'])/'release-intent.json').read_text())
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write('sha='+data['sha']+'\nversion='+data['version']+'\nprerelease='+str(data['prerelease']).lower()+'\n')
+          PY
+          if git show-ref --verify --quiet "refs/tags/$PACKAGE_VERSION"; then
+            echo 'Tag already exists; immutable versions cannot be overwritten.' >&2
+            exit 1
+          fi
+      - name: Verify package and consumers before granting publish permission
+        shell: bash
+        run: bash scripts/ci/verify-release.sh
+      - name: Build source and dependency evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release-evidence"
+          git archive --format=tar.gz --output="$RUNNER_TEMP/release-evidence/source.tar.gz" HEAD
+          go list -m -json all > "$RUNNER_TEMP/release-evidence/go-modules.json"
+          cp "$RUNNER_TEMP/release-intent.json" "$RUNNER_TEMP/release-evidence/manifest.json"
+          (cd "$RUNNER_TEMP/release-evidence" && sha256sum source.tar.gz go-modules.json manifest.json > SHA256SUMS)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/release-evidence/
+          retention-days: 30
+          if-no-files-found: error
+
+  publish:
+    needs: verify
+    # Only the publication job receives write permissions; tests run read-only.
+    runs-on: ${{ fromJSON(vars.RELEASE_RUNNER_LABELS || '["ubuntu-latest"]') }}
+    timeout-minutes: 10
     permissions:
       contents: write
     env:
-      GOTOOLCHAIN: local
-      GOWORK: 'off'
-      GH_TOKEN: ${{ github.token }}
-      PACKAGE_VERSION: ${{ inputs.version }}
-      CONFIRM: ${{ inputs.confirmation }}
+      RELEASE_SHA: ${{ needs.verify.outputs.sha }}
+      RELEASE_VERSION: ${{ needs.verify.outputs.version }}
+      PRERELEASE: ${{ needs.verify.outputs.prerelease }}
     steps:
-      - name: Checkout main branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 0
-          persist-credentials: true
-      - name: Verify release intent and identity
+          ref: ${{ needs.verify.outputs.sha }}
+          persist-credentials: false
+      - name: Create immutable release at the verified SHA
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF" == "refs/heads/main" ]] || { echo 'Dispatch releases from main only.' >&2; exit 1; }
-          [[ "$CONFIRM" == "RELEASE" ]] || { echo 'Explicit RELEASE confirmation required.' >&2; exit 1; }
-          [[ "$PACKAGE_VERSION" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
-            echo 'Use a stable vMAJOR.MINOR.PATCH tag.' >&2; exit 1;
-          }
-          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] || exit 1
-          if git show-ref --tags --verify --quiet "refs/tags/$PACKAGE_VERSION"; then
-            echo 'Version tag already exists; refusing modification.' >&2
-            exit 1
-          fi
-          if gh release view "$PACKAGE_VERSION" >/dev/null 2>&1; then
-            echo 'Release already exists.' >&2
-            exit 1
-          fi
-      - name: Verify source, migrations, generator and workbench
-        shell: bash
-        run: bash scripts/ci/verify-release.sh
-      - name: Confirm package is ready for publication
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git grep -n 'replace .*=> .*\.\./' -- 'go.mod'; then
-            echo 'Root module includes a local replace directive.' >&2
-            exit 1
-          fi
-          git diff --quiet && git diff --cached --quiet || {
-            echo 'Verification changed tracked files.' >&2
-            exit 1
-          }
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-      - name: Create release tag
-        shell: bash
-        run: |
-          set -euo pipefail
-          git tag -a "$PACKAGE_VERSION" -m "Gorazana release $PACKAGE_VERSION"
-          git push origin "refs/tags/$PACKAGE_VERSION"
-      - name: Publish release notes
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh release create "$PACKAGE_VERSION" \
-            --verify-tag \
-            --title "$PACKAGE_VERSION" \
-            --generate-notes
+          [[ "$(git rev-parse HEAD)" == "$RELEASE_SHA" ]]
+          args=(release create "$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --title "$RELEASE_VERSION" --generate-notes)
+          if [[ "$PRERELEASE" == true ]]; then args+=(--prerelease); fi
+          gh "${args[@]}"
