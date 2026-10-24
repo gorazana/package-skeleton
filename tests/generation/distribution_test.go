@@ -20,7 +20,7 @@ import (
 	"golang.org/x/mod/module"
 	modzip "golang.org/x/mod/zip"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/scaffold"
+	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
 // A local replace exposes the entire author checkout and bypasses distribution.
