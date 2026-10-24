@@ -13,7 +13,7 @@ import (
 	contractsconfig "github.com/goravel/framework/contracts/config"
 	"github.com/goravel/framework/contracts/http"
 
-	"github.com/elcomware/goravel-package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
 // Options is the resolved configuration snapshot for one service instance.
