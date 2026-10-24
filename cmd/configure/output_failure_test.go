@@ -83,7 +83,7 @@ func TestStudioOutputFailuresStopWithoutWriting(t *testing.T) {
 			t.Chdir(repositoryRoot(t))
 			output := filepath.Join(tempDir(t), "ledger")
 			var stderr bytes.Buffer
-			code := runWithInput(append([]string{"--ui=plain"}, tc.args...), repositoryRoot(t), strings.NewReader(tc.input(output)), failingOutput{tc.message}, &stderr)
+			code := runWithInput(append([]string{"--ui=plain", "--name", "example"}, tc.args...), repositoryRoot(t), strings.NewReader(tc.input(output)), failingOutput{tc.message}, &stderr)
 			if code == 0 || !strings.Contains(stderr.String(), "terminal closed") {
 				t.Fatalf("exit %d, stderr %q", code, stderr.String())
 			}

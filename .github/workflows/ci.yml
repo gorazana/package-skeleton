@@ -83,17 +83,16 @@ jobs:
           go-version: stable
           cache-dependency-path: '**/go.sum'
       - name: Verify reporter and run the full coverage suite
+        id: coverage
         shell: bash
         run: make coverage-all
       - name: Surface coverage in the GitHub Actions summary
-        if: success()
+        # Always runs so a failure is stated explicitly; the job still fails.
+        if: always()
         shell: bash
-        run: |
-          cat coverage/report.md >> "$GITHUB_STEP_SUMMARY"
-          if [[ -f coverage/workbench.md ]]; then
-            printf '\n---\n' >> "$GITHUB_STEP_SUMMARY"
-            cat coverage/workbench.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+        env:
+          OUTCOME: ${{ steps.coverage.outcome }}
+        run: bash scripts/coverage/summary.sh "$OUTCOME" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload reviewable coverage evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -117,17 +116,15 @@ jobs:
         with:
           persist-credentials: false
       - name: Run coverage and regression gate
+        id: coverage
         shell: bash
         run: make coverage-all
       - name: Surface coverage in the GitHub Actions summary
-        if: success()
+        if: always()
         shell: bash
-        run: |
-          cat coverage/report.md >> "$GITHUB_STEP_SUMMARY"
-          if [[ -f coverage/workbench.md ]]; then
-            printf '\n---\n' >> "$GITHUB_STEP_SUMMARY"
-            cat coverage/workbench.md >> "$GITHUB_STEP_SUMMARY"
-          fi
+        env:
+          OUTCOME: ${{ steps.coverage.outcome }}
+        run: bash scripts/coverage/summary.sh "$OUTCOME" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

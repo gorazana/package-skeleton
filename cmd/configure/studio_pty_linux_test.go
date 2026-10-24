@@ -112,7 +112,7 @@ func TestRichStudioCollectsEveryAnswerThroughTheKeyboard(t *testing.T) {
 	result := make(chan error, 1)
 	go func() {
 		options := scaffold.Options{DryRun: true, InPlace: true}
-		result <- runExperience(context.Background(), repositoryRoot(t), options, identityInput{}, tty, tty, terminal.Policy{Mode: terminal.Rich})
+		result <- runExperience(context.Background(), repositoryRoot(t), options, identityInput{repository: "example"}, tty, tty, terminal.Policy{Mode: terminal.Rich})
 	}()
 	enter, down := "\r", "\x1b[B"
 	for _, step := range []struct{ title, keys string }{
@@ -169,7 +169,7 @@ func TestRichStudioCancellationLeavesNothingChanged(t *testing.T) {
 	t.Chdir(repositoryRoot(t))
 	result := make(chan error, 1)
 	go func() {
-		result <- runExperience(context.Background(), repositoryRoot(t), scaffold.Options{DryRun: true, InPlace: true}, identityInput{}, tty, tty, terminal.Policy{Mode: terminal.Rich})
+		result <- runExperience(context.Background(), repositoryRoot(t), scaffold.Options{DryRun: true, InPlace: true}, identityInput{repository: "example"}, tty, tty, terminal.Policy{Mode: terminal.Rich})
 	}()
 	view.await(t, "Name your package")
 	if _, err := controller.Write([]byte("\x03")); err != nil {

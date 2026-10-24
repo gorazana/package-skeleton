@@ -40,7 +40,9 @@ coverage-all: coverage coverage-workbench
 # Re-check the last reports against the committed baselines without re-running tests.
 coverage-check:
 	python3 scripts/coverage/gate.py coverage/report.json
-	@if [ -f workbench/go.mod ]; then python3 scripts/coverage/gate.py coverage/workbench.json --baseline .coverage-workbench-baseline.json; else echo 'Workbench coverage: not applicable (no workbench module).'; fi
+	@if [ ! -f workbench/go.mod ]; then echo 'Workbench coverage: not applicable (no workbench module).'; \
+	elif [ ! -f coverage/workbench.json ]; then echo 'Workbench coverage: NOT RUN (no report yet; run make coverage-workbench).'; \
+	else python3 scripts/coverage/gate.py coverage/workbench.json --baseline .coverage-workbench-baseline.json; fi
 
 # Release evidence: every scope must have a committed baseline and pass it.
 coverage-release:

@@ -33,6 +33,10 @@ func studio(t *testing.T, args []string, input string) (int, string, string) {
 	// suggestions such as ../example are resolved from there.
 	t.Chdir(repositoryRoot(t))
 	var stdout, stderr bytes.Buffer
+	// Pin the suggested name: by default it follows the checkout folder.
+	if !strings.Contains(strings.Join(args, " "), "--module") {
+		args = append([]string{"--name", "example"}, args...)
+	}
 	code := runWithInput(append([]string{"--ui=plain"}, args...), repositoryRoot(t), strings.NewReader(input), &stdout, &stderr)
 	return code, stdout.String(), stderr.String()
 }

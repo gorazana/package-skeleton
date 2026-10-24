@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -419,4 +420,35 @@ func snapshotTree(t *testing.T, root string) map[string]treeEntry {
 		t.Fatal(err)
 	}
 	return entries
+}
+
+func TestInPlaceCleanupNeverDeletesNestedRepositoriesOrSpecialFiles(t *testing.T) {
+	for _, kind := range []string{"nested git", "named pipe"} {
+		t.Run(kind, func(t *testing.T) {
+			source := inPlaceFixture(t)
+			switch kind {
+			case "nested git":
+				// A clone dropped inside a template-only directory keeps its history.
+				write(t, filepath.Join(source, "docs", "research", "notes", ".git", "HEAD"), "ref: refs/heads/main\n")
+			case "named pipe":
+				if err := syscall.Mkfifo(filepath.Join(source, "docs", "research", "pipe"), 0o644); err != nil {
+					t.Skip(err)
+				}
+			}
+			// Check the files Generate would change; reading a FIFO would block.
+			manifest, goMod := read(t, filepath.Join(source, "template.json")), read(t, filepath.Join(source, "go.mod"))
+			_, err := Generate(source, inPlaceOptions(t))
+			want := map[string]string{"nested git": "version-control metadata must be preserved", "named pipe": "non-regular cleanup file"}[kind]
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("got %v, want %q", err, want)
+			}
+			if read(t, filepath.Join(source, "template.json")) != manifest || read(t, filepath.Join(source, "go.mod")) != goMod {
+				t.Fatal("refused cleanup modified the checkout")
+			}
+			kept := map[string]string{"nested git": "docs/research/notes/.git/HEAD", "named pipe": "docs/research/pipe"}[kind]
+			if _, err := os.Lstat(filepath.Join(source, filepath.FromSlash(kept))); err != nil {
+				t.Fatalf("%s was removed: %v", kept, err)
+			}
+		})
+	}
 }

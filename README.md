@@ -14,23 +14,38 @@ cd my-package
 go run ./cmd/configure
 ```
 
-In an interactive terminal this opens a keyboard-driven form: identity fields, searchable selections and checkboxes, component and publishing choices, followed by a validated review. Use arrows/Tab to navigate, Space to toggle checkboxes, and Ctrl-C to cancel. No generation occurs before confirmation. The default final action is cancellation.
+In an interactive terminal this opens the package studio: a separated banner, then four short steps (name, description, what you are building, where to create it). Every question explains itself in plain language and suggests a safe answer when you are unsure. Use the arrow keys or Tab to move, Space to tick checkboxes, Enter to continue and Ctrl-C to cancel. Nothing is written until you review the summary and choose **Create the package**; the default choice is cancel. See [the terminal guide](docs/TERMINAL.md) for every question.
 
 `--ui=plain` provides the complete line-oriented form; `--accessible` also chooses that presenter. `NO_COLOR=1` or `--no-color` removes colour without disabling keyboard navigation. CI and redirected streams do not receive cursor animation. Existing line-oriented scripted transcripts remain compatible in automatic mode; use explicit `--yes` flags and JSON for new automation.
 
 The wizard can configure a clone in place or create a new directory. In-place configuration keeps Git history and unrelated files, removes template-authoring tools, and leaves the directory name unchanged. A pure library is generated into a new directory to avoid destructive conversion of a framework checkout.
 
+## Testing quick start
+
+```sh
+go mod download                       # dependencies (workbench: go -C workbench mod download)
+go test -count=1 -run '^TestName$' ./internal/scaffold   # one test
+make test                             # all root tests with the race detector
+make integration                      # real consuming Goravel application (tests/e2e)
+make verify                           # everything CI runs
+make coverage                         # HTML/Markdown/JSON report in coverage/ (open coverage/index.html)
+make coverage-all                     # root and workbench, measured separately
+make coverage-check                   # compare the last reports with the committed baselines
+```
+
+The full root suite (including generator consumer tests) takes several minutes; `make` targets set a 30–45 minute timeout. A plain `go test ./...` hits Go's default 10-minute limit, so pass `-timeout=30m`. Coverage, baselines, CI evidence and release steps are explained in [Testing and coverage](docs/TESTING_AND_COVERAGE.md); the current measurement is in [the coverage baseline](docs/COVERAGE_BASELINE.md).
+
 ## Families are presets, not rigid templates
 
-| Family | Default optional examples | Runtime foundation |
+| Studio choice (`--family`) | Choose it when you are building… | Example code included by default |
 | --- | --- | --- |
-| `framework` | HTTP, database, business command | Native provider, contracts, facade, setup and workbench |
-| `domain` | HTTP, database, business command | Same foundation for domain-owned services |
-| `admin` | HTTP, database, business command | Backend foundation with frontend extension points |
-| `api` | HTTP and business command | No database component by default |
-| `adapter` | None | Lean native service integration |
-| `tool` | Business command | No package HTTP/database component by default |
-| `library` | None | Independent Go module, no framework/workbench |
+| Goravel package (`framework`, recommended) | a feature for Goravel apps: settings, routes, tables and commands, with a test app | Web route, database, console command |
+| Plain Go library (`library`) | reusable Go code for any project, without Goravel | None |
+| Web API (`api`) | HTTP endpoints with controllers and input validation | Web route, console command |
+| Business module (`domain`) | a complete feature such as billing or inventory | Web route, database, console command |
+| Admin panel backend (`admin`) | a business module with room for admin screens later | Web route, database, console command |
+| Service connector (`adapter`) | a bridge to an outside service (payments, email, storage) | None |
+| Developer tool (`tool`) | Artisan commands for developers | Console command |
 
 Use `--components http,database,commands` or any subset; `--components none` omits all business examples. Lifecycle commands are separate from the optional greeting command. These presets do not implement the business functionality of Media, Billing, Defender or other future packages. The admin preset does **not** install a finished Vue/Inertia UI: `resources/frontend` and the frontend guides are extension points.
 
@@ -102,7 +117,3 @@ If you cloned this repository rather than using GitHub's template button, point 
 [Architecture](docs/ARCHITECTURE.md) · [Configuration and replacement services](docs/CONFIGURATION.md) · [Native contracts](docs/NATIVE_GORAVEL_CAPABILITIES.md) · [Terminal experience](docs/TERMINAL.md) · [Publishing and ownership](docs/PUBLISHING.md) · [Workbench](workbench/README.md) · [Frontend extension points](docs/FRONTEND.md) · [Testing](docs/TESTING.md) · [Release evidence](docs/VERIFICATION.md)
 
 Gorazana is independent of the Goravel maintainers. [MIT licence](LICENSE).
-
-## Coverage for contributors
-
-Use `make coverage` to generate an HTML, Markdown, terminal, and JSON statement-coverage report. The combined root-module figure includes cross-package execution. Nested `workbench/` and `workbench/tools/` modules are verified separately and are **not** part of that percentage. A baseline is explicitly established with `make coverage-baseline`; CI refuses a regression once `.coverage-baseline.json` is committed. Generated packages receive their own coverage tools, not the skeleton's baseline. See [Testing and Coverage](docs/TESTING_AND_COVERAGE.md) and the [measured skeleton baseline](docs/COVERAGE_BASELINE.md).

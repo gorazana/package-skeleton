@@ -1,7 +1,9 @@
 package generation_test
 
 import (
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -10,11 +12,19 @@ import (
 	"github.com/gorazana/package-skeleton/internal/scaffold"
 )
 
-func TestGeneratedFrameworkReceivesCoverageTools(t *testing.T) {
+func templateRoot(t *testing.T) string {
+	t.Helper()
 	_, file, _, _ := runtime.Caller(0)
-	root := filepath.Join(filepath.Dir(file), "../..")
+	root, err := filepath.EvalSymlinks(filepath.Join(filepath.Dir(file), "../.."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func TestGeneratedFrameworkReceivesCoverageTools(t *testing.T) {
 	output := filepath.Join(t.TempDir(), "generated")
-	_, err := scaffold.Generate(root, scaffold.Options{
+	_, err := scaffold.Generate(templateRoot(t), scaffold.Options{
 		Module: "example.com/acme/coverage-framework", Package: "parcel", Output: output,
 		Profile: scaffold.Profile{Family: scaffold.FamilyFramework, Delivery: scaffold.DeliveryHybrid},
 	})
@@ -22,18 +32,101 @@ func TestGeneratedFrameworkReceivesCoverageTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{
-		"scripts/coverage/run.sh", "scripts/coverage/report.py", "scripts/coverage/gate.py",
-		"scripts/coverage/test_coverage.py", "docs/TESTING_AND_COVERAGE.md",
+		"scripts/coverage/run.sh", "scripts/coverage/workbench.sh", "scripts/coverage/report.py", "scripts/coverage/gate.py",
+		"scripts/coverage/summary.sh", "scripts/coverage/test_coverage.py", "docs/TESTING_AND_COVERAGE.md",
 	} {
 		if _, err := os.Stat(filepath.Join(output, filepath.FromSlash(path))); err != nil {
 			t.Errorf("generated package missing %s: %v", path, err)
 		}
 	}
 	makefile, err := os.ReadFile(filepath.Join(output, "Makefile"))
-	if err != nil || !strings.Contains(string(makefile), "coverage:") {
-		t.Fatalf("generated Makefile lacks coverage: %s (%v)", makefile, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(output, ".coverage-baseline.json")); !os.IsNotExist(err) {
-		t.Fatalf("generated package inherited skeleton coverage baseline: %v", err)
+	for _, target := range []string{"verify:", "coverage:", "coverage-all:", "coverage-check:", "coverage-baseline:", "coverage-workbench:", "coverage-workbench-baseline:", "coverage-release:"} {
+		if !strings.Contains(string(makefile), "\n"+target) {
+			t.Errorf("generated Makefile lacks %s", target)
+		}
+	}
+	for _, baseline := range []string{".coverage-baseline.json", ".coverage-workbench-baseline.json", "coverage"} {
+		if _, err := os.Stat(filepath.Join(output, baseline)); !os.IsNotExist(err) {
+			t.Fatalf("generated package inherited skeleton coverage evidence %s: %v", baseline, err)
+		}
+	}
+}
+
+// The toolkit must actually work inside generated packages: each measures
+// itself, records its own scope and refuses to pretend a gate ran.
+func TestCoverageToolkitRunsInsideGeneratedPackages(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs the complete coverage toolkit in generated packages")
+	}
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is required by the coverage toolkit")
+	}
+	for _, tc := range []struct {
+		name        string
+		profile     scaffold.Profile
+		measurement string
+		workbench   string
+	}{
+		{"library", scaffold.Profile{Family: scaffold.FamilyLibrary, Delivery: scaffold.DeliveryEmbedded}, "unit", "Not applicable"},
+		{"framework", scaffold.Profile{Family: scaffold.FamilyTool, Delivery: scaffold.DeliveryEmbedded}, "unit+integration", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			output := filepath.Join(t.TempDir(), "pkg")
+			if _, err := scaffold.Generate(templateRoot(t), scaffold.Options{Module: "example.com/acme/cov-" + tc.name, Package: "parcel", Output: output, Profile: tc.profile}); err != nil {
+				t.Fatal(err)
+			}
+			make := func(target string) string {
+				t.Helper()
+				cmd := exec.Command("make", target)
+				cmd.Dir = output
+				cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+				out, err := cmd.CombinedOutput()
+				if err != nil {
+					t.Fatalf("make %s: %v\n%s", target, err, out)
+				}
+				return string(out)
+			}
+			out := make("coverage")
+			if !strings.Contains(out, "NOT RUN: coverage baseline .coverage-baseline.json is not established") {
+				t.Fatalf("generated package claimed a gate without its own baseline:\n%s", out)
+			}
+			var report struct {
+				Scope       string            `json:"scope"`
+				Environment map[string]string `json:"environment"`
+				Gate        string            `json:"gate"`
+				Total       int               `json:"total_statements"`
+			}
+			data, err := os.ReadFile(filepath.Join(output, "coverage", "report.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := json.Unmarshal(data, &report); err != nil {
+				t.Fatal(err)
+			}
+			if report.Scope != "root" || report.Environment["module"] != "example.com/acme/cov-"+tc.name || report.Environment["measurement"] != tc.measurement || !strings.HasPrefix(report.Gate, "not run") {
+				t.Fatalf("report: %+v", report)
+			}
+			for _, name := range []string{"coverage.out", "index.html", "summary.txt", "report.md"} {
+				if _, err := os.Stat(filepath.Join(output, "coverage", name)); err != nil {
+					t.Errorf("missing %s: %v", name, err)
+				}
+			}
+			if tc.workbench != "" {
+				if out := make("coverage-workbench"); !strings.Contains(out, tc.workbench) {
+					t.Fatalf("workbench target: %s", out)
+				}
+			}
+			if report.Total == 0 {
+				return // A minimal library has no statements: N/A, not a baseline.
+			}
+			make("coverage-baseline")
+			if out := make("coverage-check"); !strings.Contains(out, "PASS: coverage gate passed") {
+				t.Fatalf("own baseline not enforced: %s", out)
+			}
+		})
 	}
 }
