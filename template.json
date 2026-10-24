@@ -17,6 +17,9 @@
       "source": "go.sum"
     },
     {
+      "source": "package.gorazana.json"
+    },
+    {
       "source": "service_provider.go"
     },
     {
