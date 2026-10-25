@@ -6,19 +6,41 @@
 
 A native Goravel package with a service provider, facade, Artisan commands, configurable defaults, and publishable resources. Requires Go 1.25+; developed against Goravel 1.18.
 
-## Testing quick start
+## Check tests and coverage
 
 ```sh
-go mod download                       # install dependencies
-go test -count=1 -run '^TestName$' ./core/services   # run one test
-make test                             # all package tests with the race detector
-make integration                      # install into a real consuming Goravel app (tests/e2e)
-make verify                           # everything CI runs
-make coverage                         # coverage report in coverage/ (open coverage/index.html)
-make coverage-baseline                # record this package's own baseline; review and commit it
+go mod download            # install dependencies (once)
+make test-fast             # quick check while you work
+make test                  # every test, with the race detector
+make integration           # install into a real, temporary Goravel app and use it
+make -C workbench verify   # the workbench app: HTTP, database, live reload
+make verify                # everything CI runs; ends with "Package verification passed."
+go test -count=1 -run '^TestName$' -v ./core/services   # one test
 ```
 
-See [testing and coverage](docs/TESTING_AND_COVERAGE.md) for what each layer proves, how to read the reports, the regression gate, pull-request evidence and release steps.
+Each package prints `ok` or `FAIL`, and any failure makes the command exit with an error.
+
+**Coverage:**
+
+```sh
+make coverage              # then open coverage/index.html: red lines never ran
+make coverage-all          # package and workbench, measured separately
+```
+
+The last lines of `make coverage` print the percentage and the gate result:
+- `PASS`: coverage is at or above your baseline.
+- `FAIL`: it dropped below the baseline.
+- `NOT RUN`: no baseline is recorded yet, so nothing was checked.
+
+`coverage/report.md` lists coverage per package, files with zero coverage, and functions below 80%.
+
+This package starts **without** a baseline. When you are happy with the tests, record one and commit it:
+
+```sh
+make coverage-baseline && git add .coverage-baseline.json && git commit -m "Record coverage baseline"
+```
+
+See [testing and coverage](docs/TESTING_AND_COVERAGE.md) for every test layer, the reports, pull-request evidence and releases.
 
 ## Develop locally
 

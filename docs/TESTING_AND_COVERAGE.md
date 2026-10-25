@@ -8,6 +8,7 @@ This guide is shipped with every package generated from the Gorazana skeleton an
 | --- | --- |
 | Install dependencies | `go mod download` (and `go -C workbench mod download` if the package has a `workbench/`) |
 | Run one test | `go test -count=1 -run '^TestName$' ./path/to/package` |
+| Run a quick check while you work (skips slow suites) | `make test-fast` |
 | Run all package tests (with the race detector) | `make test` |
 | Run the consumer integration tests | `make integration` (framework packages; plain libraries print "not applicable") |
 | Run everything CI runs | `make verify` |
