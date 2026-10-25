@@ -203,7 +203,7 @@ func TestPublishInteractiveConfirmationAndCancellation(t *testing.T) {
 	if err := command.Handle(forced); err != nil || !exists(target(host)) {
 		t.Fatalf("confirmed: %v %v", err, forced.messages)
 	}
-	if !strings.Contains(forced.output.String(), "WARNING") || !strings.Contains(forced.output.String(), "No database statements") {
+	if !strings.Contains(forced.output.String(), "WARNING") || !strings.Contains(forced.output.String(), "No migrations will run.") {
 		t.Fatalf("summary did not warn about --force: %q", forced.output.String())
 	}
 	previewOnly := newCommandContext("\n", map[string]bool{"interactive": true, "dry-run": true}, plain)

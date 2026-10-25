@@ -66,7 +66,7 @@ func TestStudioOutputFailuresStopWithoutWriting(t *testing.T) {
 		input   func(string) string
 	}{
 		{"GORAZANA", []string{"--dry-run"}, func(string) string { return accept }},
-		{"Create your own Goravel package", []string{"--dry-run"}, func(string) string { return accept }},
+		{"Create a Goravel package or Go library.", []string{"--dry-run"}, func(string) string { return accept }},
 		{"Please check your choices", []string{"--dry-run"}, func(string) string { return accept }},
 		{"Preview finished", []string{"--dry-run"}, func(string) string { return accept }},
 		{"These answers cannot be used together", []string{"--dry-run"}, func(string) string {

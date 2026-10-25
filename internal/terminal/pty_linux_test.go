@@ -7,6 +7,9 @@ import (
 	"context"
 	"os"
 	"strconv"
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 	"syscall"
 	"testing"
 	"unsafe"
@@ -88,3 +91,36 @@ func TestRichFormsFitSmallAndResizedTerminals(t *testing.T) {
 }
 
 func bytesReader(value string) *bytes.Reader { return bytes.NewReader([]byte(value)) }
+
+func TestBannerAndSummaryFollowTerminalWidth(t *testing.T) {
+	controller, tty := openPTY(t, 24, 62)
+	for _, mode := range []Mode{Plain, Rich} {
+		for _, cols := range []uint16{62, 80, 100} {
+			resize(t, tty, 24, cols)
+			ui := New(bytesReader(""), tty, Policy{Mode: mode})
+			if err := ui.Banner("Package studio", strings.Repeat("Review before writing. ", 6)); err != nil {
+				t.Fatal(err)
+			}
+			if err := ui.Summary("Review", []Row{{Label: "Destination", Value: "/tmp/" + strings.Repeat("界billing/", 10)}}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tty.WriteString("END-BLOCK\n"); err != nil {
+				t.Fatal(err)
+			}
+			var output strings.Builder
+			buffer := make([]byte, 4096)
+			for !strings.Contains(output.String(), "END-BLOCK") {
+				n, err := controller.Read(buffer)
+				if err != nil {
+					t.Fatal(err)
+				}
+				output.Write(buffer[:n])
+			}
+			for _, line := range strings.Split(strings.ReplaceAll(ansi.Strip(output.String()), "\r\n", "\n"), "\n") {
+				if width := ansi.StringWidth(line); width > int(cols)-2 {
+					t.Errorf("%s at %d columns: line uses %d cells: %q", mode, cols, width, line)
+				}
+			}
+		}
+	}
+}

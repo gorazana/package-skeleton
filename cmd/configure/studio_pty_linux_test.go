@@ -125,10 +125,10 @@ func TestRichStudioCollectsEveryAnswerThroughTheKeyboard(t *testing.T) {
 		{"Describe it", enter + enter + enter},
 		{"What kind of package is this?", enter},
 		{"How should apps install it?", down + enter}, // Go dependency only
-		{"Which example code should be included?", enter},
+		{"Include examples", enter},
 		{"Which Goravel services will your package use?", enter},
-		{"Switch on the example database table", enter},
-		{"Allow apps to take over the full source code", enter},
+		{"Enable example migrations", enter},
+		{"Allow full-source copying", enter},
 		{"Where should your package be created?", enter},
 		{"Ready?", down + down + enter},
 	} {
@@ -156,7 +156,7 @@ func TestRichStudioCollectsEveryAnswerThroughTheKeyboard(t *testing.T) {
 	if banner < 0 || first < banner || !strings.Contains(rendered[:banner], "────") {
 		t.Errorf("banner missing or not separated (banner=%d first=%d)", banner, first)
 	}
-	for _, want := range []string{"github.com/gorazana-studio/example", "Go dependency only (embedded)", "Plain Go library — Reusable Go code that works in any Go project"} {
+	for _, want := range []string{"github.com/gorazana-studio/example", "Go dependency only", "Plain Go library — Standalone Go code; no Goravel required"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("plan omitted %q", want)
 		}

@@ -53,7 +53,7 @@ func runWizard(ctx context.Context, source string, options scaffold.Options, ide
 		identityInput: identity, options: options,
 		packageDerived: options.Package == "", outputDerived: options.Output == "",
 	}
-	if _, err := fmt.Fprintln(stdout, "\n"+emphasize("Configure a Goravel package", "1;36", colors)+"\nAnswer each question. Press Enter to keep the suggestion in [brackets], or type :cancel to stop.\nNothing is written until you confirm the summary.\n"); err != nil {
+	if _, err := fmt.Fprintln(stdout, "\n"+emphasize("Configure a Goravel package", "1;36", colors)+"\nEnter keeps defaults in [brackets]; :cancel stops setup.\nReview before writing.\n"); err != nil {
 		return err
 	}
 	for {
@@ -252,9 +252,9 @@ func (d dialogue) summary(result scaffold.Result) error {
 	if result.InPlace {
 		mode = "configure in place; folder name stays unchanged"
 	}
-	migrations := "disabled by default"
+	migrations := "disabled by default; setup runs none"
 	if result.WithMigrations {
-		migrations = "enabled by default; never run automatically"
+		migrations = "enabled by default; runs with app migrations (setup runs none)"
 	}
 	facade := scaffold.FacadeName(result.Package)
 	if _, err := fmt.Fprintf(d.output, "\n%s\n  Module: %s\n  Go package: %s\n  Provider: %s.ServiceProvider\n  Facade: facades.%s()\n  Folder: %s\n  Mode: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Family: %s\n  Delivery: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), result.Module, result.Package, result.Package, facade, result.Output, mode, result.Description, result.Author, migrations, result.Family, result.Delivery, len(result.Files)); err != nil {

@@ -9,17 +9,17 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 	"unicode"
 
 	"github.com/charmbracelet/huh"
+	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/term"
 )
 
 var ErrCancelled = errors.New("interaction cancelled")
 
 // Option is one choice. Help is an optional plain-language explanation shown
-// beside the choice (plain mode) or when the cursor is on it (rich mode).
+// beside the choice in both plain and rich modes.
 type Option struct{ Label, Value, Help string }
 type Row struct{ Label, Value string }
 
@@ -48,19 +48,19 @@ func (u *UI) WithHint(text string) *UI {
 func (u *UI) Banner(title string, lines ...string) error {
 	rule := ""
 	if u.policy.Mode == Rich {
-		rule = strings.Repeat("─", 64)
+		rule = strings.Repeat("─", min(64, u.outputWidth()))
 	}
 	parts := []string{""}
 	if rule != "" {
 		parts = append(parts, rule)
 	}
 	if u.policy.Mode == Rich {
-		parts = append(parts, Theme(u.policy.Color).Group.Title.Render("  "+SafeText(title)))
+		parts = append(parts, Theme(u.policy.Color).Group.Title.Render(wrapText(SafeText(title), u.outputWidth(), "  ")))
 	} else {
-		parts = append(parts, SafeText(title))
+		parts = append(parts, wrapText(SafeText(title), u.outputWidth(), ""))
 	}
 	for _, line := range lines {
-		parts = append(parts, "  "+SafeText(line))
+		parts = append(parts, wrapText(SafeText(line), u.outputWidth(), "  "))
 	}
 	if rule != "" {
 		parts = append(parts, rule)
@@ -74,7 +74,7 @@ func (u *UI) explain() error {
 	if u.hint == "" {
 		return nil
 	}
-	_, err := fmt.Fprintln(u.output, "\n"+safeLines(u.hint))
+	_, err := fmt.Fprintln(u.output, "\n"+wrapText(safeLines(u.hint), u.outputWidth(), ""))
 	return err
 }
 
@@ -125,19 +125,52 @@ func (u *UI) Summary(title string, rows []Row) error {
 		return err
 	}
 	if u.policy.Mode == Rich {
-		if _, err := fmt.Fprintln(u.output, Theme(u.policy.Color).Group.Title.Render(SafeText(title))); err != nil {
+		if _, err := fmt.Fprintln(u.output, Theme(u.policy.Color).Group.Title.Render(wrapText(SafeText(title), u.outputWidth(), ""))); err != nil {
 			return err
 		}
-	} else if err := u.Line(title); err != nil {
+	} else if _, err := fmt.Fprintln(u.output, wrapText(SafeText(title), u.outputWidth(), "")); err != nil {
 		return err
 	}
-	w := tabwriter.NewWriter(u.output, 0, 4, 2, ' ', 0)
-	for _, row := range rows {
-		if _, err := fmt.Fprintf(w, "  %s\t%s\n", SafeText(row.Label), SafeText(row.Value)); err != nil {
-			return err
+	_, err := io.WriteString(u.output, summaryRows(rows, u.outputWidth()))
+	return err
+}
+
+// outputWidth is read for each block so summaries follow terminal resizing.
+// Redirected output uses a readable width without consulting unrelated TTYs.
+func (u *UI) outputWidth() int {
+	if output, ok := u.output.(*os.File); ok {
+		if width, _, err := term.GetSize(int(output.Fd())); err == nil && width > 8 {
+			return min(88, width-2)
 		}
 	}
-	return w.Flush()
+	return 88
+}
+
+func wrapText(text string, width int, indent string) string {
+	return indent + strings.ReplaceAll(ansi.Wrap(text, max(1, width-ansi.StringWidth(indent)), ""), "\n", "\n"+indent)
+}
+
+// summaryRows keeps short rows aligned and places long values on their own
+// indented lines. Paths are wrapped, never truncated or interpreted as commands.
+func summaryRows(rows []Row, width int) string {
+	labelWidth := 0
+	for _, row := range rows {
+		labelWidth = max(labelWidth, ansi.StringWidth(SafeText(row.Label)))
+	}
+	var text strings.Builder
+	for _, row := range rows {
+		label, value := SafeText(row.Label), SafeText(row.Value)
+		padding := strings.Repeat(" ", labelWidth-ansi.StringWidth(label)+2)
+		if 2+labelWidth+2+ansi.StringWidth(value) <= width {
+			fmt.Fprintf(&text, "  %s%s%s\n", label, padding, value)
+		} else {
+			text.WriteString(wrapText(label, width, "  ") + "\n")
+			// Values may be filesystem paths: preserve every space at a wrap.
+			wrapped := ansi.Hardwrap(value, max(1, width-4), true)
+			text.WriteString("    " + strings.ReplaceAll(wrapped, "\n", "\n    ") + "\n")
+		}
+	}
+	return text.String()
 }
 
 // Form exposes the same maintained Charm form engine used by native Goravel
@@ -150,6 +183,7 @@ func (u *UI) Form(ctx context.Context, groups ...*huh.Group) error {
 		return errors.New("cursor-driven forms require rich terminal mode")
 	}
 	form := huh.NewForm(groups...).WithInput(u.input).WithOutput(u.output).
+		WithAccessible(false).
 		WithTheme(Theme(u.policy.Color)).WithShowHelp(true).WithShowErrors(true)
 	if output, ok := u.output.(*os.File); ok {
 		if width, height, err := term.GetSize(int(output.Fd())); err == nil {
@@ -316,12 +350,12 @@ func (u *UI) MultiSelect(ctx context.Context, label string, options []Option, su
 	if u.policy.Mode == Rich {
 		choices := richOptions(options)
 		answer := append([]string{}, suggestions...)
-		keys := "Space ticks or unticks · / searches · Enter continues (nothing ticked is fine)"
+		description := ""
 		if u.hint != "" {
-			keys = safeLines(u.hint) + "\n" + keys
+			description = safeLines(u.hint)
 		}
 		err := u.Form(ctx, huh.NewGroup(huh.NewMultiSelect[string]().Title(SafeText(label)).
-			Description(keys).Filterable(true).Options(choices...).Value(&answer)))
+			Description(description).Filterable(true).Options(choices...).Value(&answer)))
 		return answer, err
 	}
 	if err := u.explain(); err != nil {
@@ -424,12 +458,12 @@ func (u *UI) choices(options []Option, selected map[string]bool) error {
 				prefix = "[x] "
 			}
 		}
-		if _, err := fmt.Fprintf(u.output, "  %s%d. %s (%s)\n", prefix, index+1, SafeText(option.Label), SafeText(option.Value)); err != nil {
+		if _, err := fmt.Fprintln(u.output, wrapText(fmt.Sprintf("%s%d. %s (%s)", prefix, index+1, SafeText(option.Label), SafeText(option.Value)), u.outputWidth(), "  ")); err != nil {
 			return err
 		}
 		if option.Help != "" {
 			indent := strings.Repeat(" ", len(prefix)+5)
-			if _, err := fmt.Fprintf(u.output, "%s%s\n", indent, SafeText(option.Help)); err != nil {
+			if _, err := fmt.Fprintln(u.output, wrapText(SafeText(option.Help), u.outputWidth(), indent)); err != nil {
 				return err
 			}
 		}

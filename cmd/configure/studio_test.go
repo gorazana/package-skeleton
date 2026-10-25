@@ -54,36 +54,36 @@ func TestStudioFrameworkPreviewWithDefaults(t *testing.T) {
 		t.Fatalf("the studio must start on a separated block: %q", out[:min(len(out), 80)])
 	}
 	for _, want := range []string{
-		"You will see a summary before anything is written.",
+		"Review before writing.",
 		"Step 1 of 4 · Name your package.",
 		"Step 2 of 4 · Describe it.",
-		"This becomes part of the import path github.com/<account>/<name>. Nothing is created on GitHub.",
-		"Your GitHub account or organization [gorazana]",
+		"Used in github.com/owner/name. No repository is created.",
+		"GitHub owner [gorazana]",
 		"Package name [example]",
 		"Go package name [example]",
-		"Step 3 of 4 · Choose what you are building.",
-		"1. Goravel package (recommended) (framework)",
-		"Adds a feature to Goravel apps: settings, routes, database tables and commands, plus a test app.",
+		"Step 3 of 4 · Choose your starting code.",
+		"1. Goravel package (recommended)",
+		"Full Goravel starter with a test app",
 		"2. Plain Go library (library)",
-		"Reusable Go code that works in any Go project; it does not need Goravel.",
+		"Standalone Go code; no Goravel required",
 		"What kind of package is this? [framework]",
 		"How should apps install it? [hybrid]",
-		"Which example code should be included? [commands,database,http]",
+		"Include examples [commands,database,http]",
 		"Which Goravel services will your package use? [none]",
-		"If unsure, tick nothing",
+		"Leave empty if unsure",
 		"Which files may apps copy and customise? [config,provider,stubs,migrations]",
-		"Switch on the example database table by default? (y/n) [n]",
-		"Choose No if unsure.",
-		"Allow apps to take over the full source code later? (y/n) [n]",
+		"Enable example migrations by default? (y/n) [n]",
+		"Runs when the app runs its migrations. Setup runs none.",
+		"Allow full-source copying? (y/n) [n]",
 		"Where should your package be created? [in-place]",
 		"Please check your choices",
 		"github.com/gorazana/example",
-		"(this folder; Git history kept)",
+		"This folder; Git history kept",
 		"none — setup never runs migrations",
 		"Finish the preview (nothing is written)",
 		"Preview finished. No files were changed.",
 	} {
-		if !strings.Contains(out, want) {
+		if !strings.Contains(strings.Join(strings.Fields(out), " "), want) {
 			t.Errorf("transcript missing %q", want)
 		}
 	}
@@ -125,21 +125,21 @@ func TestStudioProfileBranchesAskOnlyRelevantQuestions(t *testing.T) {
 			// Embedded delivery publishes nothing; no database means no migration question.
 			name:     "embedded tool without database",
 			answers:  []string{"", "", "", "", "", "tool", "embedded", "commands", "log,cache", "", "copy", "", "3"},
-			absent:   []string{"Which files may apps copy", "example database table"},
-			expected: []string{"Which example code should be included? [commands]", "Package type Developer tool (tool)", "Installed as Go dependency only (embedded)", "Goravel services used cache, log", "(new folder)"},
+			absent:   []string{"Which files may apps copy", "Enable example migrations"},
+			expected: []string{"Include examples [commands]", "Package type Developer tool", "Installed as Go dependency only", "Goravel services used cache, log", "Mode New folder"},
 		},
 		{
 			// Application-owned delivery implies ownership, so that question is skipped.
 			name:     "application-owned api",
 			answers:  []string{"", "", "", "", "", "api", "application-owned", "http", "", "config", "", "3"},
-			absent:   []string{"Allow apps to take over", "example database table"},
-			expected: []string{"Which files may apps copy and customise? [config,provider,stubs]", "Package type Web API (api)", "Copy all the code into each app (application-owned)", "Apps may take over code yes"},
+			absent:   []string{"Allow full-source copying", "Enable example migrations"},
+			expected: []string{"Which files may apps copy and customise? [config,provider,stubs]", "Package type Web API", "App-owned source", "Apps may take over code yes"},
 		},
 		{
 			name:     "adapter with no components",
 			answers:  []string{"", "", "", "", "", "adapter", "", "none", "", "none", "y", "", "3"},
-			absent:   []string{"example database table"},
-			expected: []string{"Which example code should be included? [none]", "Example code none", "Apps may take over code yes"},
+			absent:   []string{"Enable example migrations"},
+			expected: []string{"Include examples [none]", "Example code none", "Apps may take over code yes"},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -257,5 +257,25 @@ func TestStudioSuggestsNamesFromTheClonedFolder(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestStudioReviewShowsMigrationDefaultAndRemovalCount(t *testing.T) {
+	code, out, errOut := studio(t, []string{"--dry-run"}, lines("", "", "", "", "", "", "", "", "", "", "y", "", "", "3"))
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, errOut)
+	}
+	review := strings.SplitN(out, "Please check your choices", 2)
+	if len(review) != 2 {
+		t.Fatal("review missing")
+	}
+	text := strings.Join(strings.Fields(review[1]), " ")
+	for _, want := range []string{"Example migrations enabled by default", "Template paths to remove", "setup never runs migrations"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("review omitted %q: %s", want, text)
+		}
+	}
+	if strings.Contains(text, "(recommended)") || strings.Contains(text, "(framework)") {
+		t.Errorf("review repeats menu metadata: %s", text)
 	}
 }

@@ -26,7 +26,7 @@ SGR = re.compile(rb'\x1b\[([0-9;]*)m')
 
 
 class Session:
-    def __init__(self, command, no_color):
+    def __init__(self, command, no_color, rows=34, cols=100):
         self.data = bytearray()
         self.cursor = 0
         self.status = None
@@ -39,7 +39,7 @@ class Session:
             if no_color:
                 env['NO_COLOR'] = '1'
             os.execve(command[0], command, env)
-        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', 34, 100, 0, 0))
+        fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
 
     def pump(self, duration=0.1):
         until = time.monotonic()+duration
@@ -110,8 +110,8 @@ class Session:
         os.close(self.fd)
 
 
-def run(binary, output, no_color, complete):
-    session=Session([str(binary),'--ui=rich','--owner','gorazana','--name','terminal-smoke','--package','smoke','--output',str(output)],no_color)
+def run(binary, output, no_color, complete, rows=34, cols=100):
+    session=Session([str(binary),'--ui=rich','--owner','gorazana','--name','terminal-smoke','--package','smoke','--output',str(output)],no_color,rows,cols)
     try:
         session.expect('GORAZANA · Package studio')
         session.expect('Name your package')
@@ -129,7 +129,7 @@ def run(binary, output, no_color, complete):
         else:
             session.send(b'\r')
             session.expect('How should apps install it?');session.send(b'\r')
-            session.expect('Which example code should be included?')
+            session.expect('Include examples')
             session.send(b' ');session.send(b'\x1b[B');session.send(b' ');session.send(b'\r')
             session.expect('Which Goravel services will your package use?')
             # Locate native services by name, not their position in Goravel's
@@ -142,7 +142,7 @@ def run(binary, output, no_color, complete):
                 session.send(b'\x1b')  # Clear the filter, retaining selection.
             session.send(b'\r')
             session.expect('Which files may apps copy and customise?');session.send(b'\r')
-            session.expect('Allow apps to take over the full source code later?');session.send(b'\r')
+            session.expect('Allow full-source copying?');session.send(b'\r')
             session.expect('Where should your package be created?');session.send(b'\r')
             session.expect('Folder for the new package');session.send(b'\r')
             session.expect('Please check your choices')
@@ -177,7 +177,8 @@ def main():
             build+=['-cover','-covermode=atomic','-coverpkg=./...']
             os.environ['GOCOVERDIR']=coverage
         subprocess.run(build+['-o',str(binary),'./cmd/configure'],cwd=ROOT,check=True)
-        run(binary,folder/'cancelled-monochrome',True,True)
+        for rows, cols in ((24, 62), (24, 80), (34, 100)):
+            run(binary,folder/f'cancelled-monochrome-{cols}',True,True,rows,cols)
         run(binary,folder/'cancelled-colour',False,False)
 
 

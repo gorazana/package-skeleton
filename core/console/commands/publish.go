@@ -90,15 +90,15 @@ func (c *Publish) Handle(ctx console.Context) error {
 	ui := terminal.New(input, output, policy)
 	if interactive {
 		if err := ui.Banner(strings.ToUpper(metadata.Name)+" · Copy package files into your app",
-			"Copied files belong to your app: edit them freely; package updates never overwrite your edits.",
-			"You will see exactly what changes before anything is written."); err != nil {
+			"Edit copied files in your app. Package updates preserve your edits.",
+			"Review changes before copying."); err != nil {
 			return err
 		}
 		help := map[string]string{
-			"config":     "settings you can change, such as names, limits and switches",
-			"provider":   "advanced: change how the package starts up",
-			"stubs":      "text templates the package uses for its messages",
-			"migrations": "database table definitions (copied only; never run)",
+			"config":     "app-specific settings",
+			"provider":   "custom startup behaviour (advanced)",
+			"stubs":      "message templates",
+			"migrations": "table definitions; copied only",
 		}
 		choices := []terminal.Option{}
 		for _, group := range []string{"config", "provider", "stubs", "migrations"} {
@@ -106,7 +106,7 @@ func (c *Publish) Handle(ctx console.Context) error {
 				choices = append(choices, terminal.Option{Label: group, Value: group, Help: help[group]})
 			}
 		}
-		tags, err = ui.WithHint("Tick the files you want to customise. If unsure, start with config.").MultiSelect(ctx, "Which files should be copied?", choices, tags)
+		tags, err = ui.WithHint("Select files to customise. Start with config if unsure.").MultiSelect(ctx, "Which files should be copied?", choices, tags)
 		if errors.Is(err, terminal.ErrCancelled) {
 			ctx.Comment("Cancelled. No files changed.")
 			return nil
@@ -129,11 +129,11 @@ func (c *Publish) Handle(ctx console.Context) error {
 		for _, decision := range plan.Decisions {
 			rows = append(rows, terminal.Row{Label: string(decision.Action), Value: decision.Resource.Target})
 		}
-		rows = append(rows, terminal.Row{Label: "Database", Value: "No database statements will be executed."})
+		rows = append(rows, terminal.Row{Label: "Database", Value: "No migrations will run."})
 		if options.Force {
 			rows = append(rows, terminal.Row{Label: "WARNING", Value: "Explicit --force may replace selected application edits."})
 		}
-		if err := ui.Summary("What will happen (create = new file, preserve = your file is kept)", rows); err != nil {
+		if err := ui.Summary("Copy plan (create = new, preserve = kept)", rows); err != nil {
 			return err
 		}
 		if !ctx.OptionBool("dry-run") {

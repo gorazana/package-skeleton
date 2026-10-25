@@ -8,6 +8,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestPlainFormsValidateAndPreserveBufferedInput(t *testing.T) {
@@ -367,5 +369,36 @@ func TestMultiLineHintsKeepLineBreaksButEscapeControls(t *testing.T) {
 	}
 	if !strings.Contains(output.String(), "\nStep 1.\n") || strings.Contains(output.String(), "\x1b[2J") {
 		t.Fatalf("hint rendering: %q", output.String())
+	}
+}
+
+func TestSummaryRowsFitNarrowScreensWithoutLosingPaths(t *testing.T) {
+	path := "/tmp/" + strings.Repeat("界billing/", 12)
+	for _, width := range []int{20, 60, 78, 98} {
+		text := summaryRows([]Row{{Label: "Destination", Value: path}, {Label: "Note", Value: "No database changes are made during setup."}}, width)
+		for _, line := range strings.Split(text, "\n") {
+			if got := ansi.StringWidth(line); got > width {
+				t.Errorf("width %d: line uses %d cells: %q", width, got, line)
+			}
+		}
+		if !strings.Contains(strings.ReplaceAll(strings.ReplaceAll(text, "\n", ""), " ", ""), path) {
+			t.Fatalf("path was lost: %q", text)
+		}
+	}
+}
+
+func TestSummaryPreservesSpacesInsideLongPaths(t *testing.T) {
+	path := "/tmp/" + strings.Repeat("team  billing 界/", 12)
+	text := summaryRows([]Row{{Label: "Destination", Value: path}}, 30)
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	var recovered strings.Builder
+	for _, line := range lines[1:] {
+		if !strings.HasPrefix(line, "    ") {
+			t.Fatalf("value missing indentation: %q", line)
+		}
+		recovered.WriteString(strings.TrimPrefix(line, "    "))
+	}
+	if recovered.String() != path {
+		t.Fatalf("path changed: got %q, want %q", recovered.String(), path)
 	}
 }

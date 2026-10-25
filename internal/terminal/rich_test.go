@@ -229,3 +229,14 @@ func TestRichHintsAndHelpDoNotChangeAnswers(t *testing.T) {
 		t.Fatalf("confirm with hint: %v %v", v, err)
 	}
 }
+
+func TestRichPolicyDoesNotInheritHuhsDumbTerminalFallback(t *testing.T) {
+	// Policy resolution owns accessibility. Huh must not silently switch an
+	// explicitly rich session to its blocking, context-unaware scanner.
+	t.Setenv("TERM", "dumb")
+	ui, _ := richUI("-x"+keyEnter, false)
+	value, err := ui.Input(richContext(t), "Name", "base", nil)
+	if err != nil || value != "base-x" {
+		t.Fatalf("rich policy fell back to line input: %q, %v", value, err)
+	}
+}
