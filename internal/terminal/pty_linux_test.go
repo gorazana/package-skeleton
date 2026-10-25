@@ -71,6 +71,9 @@ func TestDetectRecognisesRealTerminalsButNotDevNull(t *testing.T) {
 }
 
 func TestRichFormsFitSmallAndResizedTerminals(t *testing.T) {
+	if isolateLibraryRaces(t) {
+		return
+	}
 	controller, tty := openPTY(t, 6, 10)
 	// Drain rendering so the form never blocks on a full terminal buffer.
 	go func() { _, _ = bytes.NewBuffer(nil).ReadFrom(controller) }()
