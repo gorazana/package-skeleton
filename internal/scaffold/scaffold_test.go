@@ -17,11 +17,22 @@ const originalModule = "github.com/gorazana/package-skeleton"
 func TestGenerateProducesAnIndependentCompilablePackage(t *testing.T) {
 	source := fixture(t)
 	output := filepath.Join(tempDir(t), "generated")
-	result, err := Generate(source, Options{Module: "example.com/acme/skeleton-tools", Package: "parcel", Output: output, Description: "A \"quoted\" description", Author: "A & B", WithMigrations: true})
+	result, err := Generate(
+		source,
+		Options{
+			Module:         "example.com/acme/skeleton-tools",
+			Package:        "parcel",
+			Output:         output,
+			Description:    "A \"quoted\" description",
+			Author:         "A & B",
+			WithMigrations: true,
+		},
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if result.Module != "example.com/acme/skeleton-tools" || result.Package != "parcel" || result.Provider != "ParcelServiceProvider" || !result.WithMigrations {
+	if result.Module != "example.com/acme/skeleton-tools" || result.Package != "parcel" ||
+		result.Provider != "ParcelServiceProvider" || !result.WithMigrations {
 		t.Fatalf("incorrect result: %+v", result)
 	}
 	if len(result.Files) < 6 {

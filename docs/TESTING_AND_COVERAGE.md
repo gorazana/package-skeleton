@@ -59,6 +59,14 @@ Tests use `-count=1` for evidence so cached results are never reported as a new 
 
 Coverage shows which statements ran, not that they behave correctly. A covered line without an assertion proves little; prefer tests that check outcomes and failure paths.
 
+## README identity and badges
+
+Use the selected repository name in the heading. Add an icon that identifies this package, sourced from the Gorazana ecosystem when available; vendor it unchanged with its source commit and SHA-256 digest. The skeleton icon identifies the scaffolding tool and is not inherited by generated packages.
+
+Generated READMEs include badges for the license, Go version and included CI workflow. Goravel packages also show their framework version. The workflow badge means the workflow is included; it does not claim that a run passed. Private repositories require `ENABLE_HOSTED_CI=true` to opt in to hosted checks.
+
+Add coverage badges only after measuring this package and committing its own baseline. Label recorded values **Package baseline** and **Workbench baseline**, and link them to the corresponding committed baseline or a dated evidence report. Keep the numbers in sync when recording a new baseline. Do not copy the skeleton's percentages into a generated package, or present a skipped CI job as passing.
+
 ## Baselines and the regression gate
 
 A package never inherits another package's percentage. To set up the gate:

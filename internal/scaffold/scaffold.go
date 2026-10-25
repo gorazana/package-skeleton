@@ -239,7 +239,24 @@ func Generate(source string, options Options) (Result, error) {
 	if err := validateText("author", options.Author); err != nil {
 		return Result{}, err
 	}
-	result := Result{AllowSourceOwnership: sourceOwnership, Components: components, PublishGroups: published, Native: native, Family: profile.Family, Delivery: profile.Delivery, Module: options.Module, Package: options.Package, Output: output, Description: strings.TrimSpace(options.Description), Author: strings.TrimSpace(options.Author), Provider: providerName(options.Package), WithMigrations: options.WithMigrations, DryRun: options.DryRun, InPlace: options.InPlace, Files: []string{}}
+	result := Result{
+		AllowSourceOwnership: sourceOwnership,
+		Components:           components,
+		PublishGroups:        published,
+		Native:               native,
+		Family:               profile.Family,
+		Delivery:             profile.Delivery,
+		Module:               options.Module,
+		Package:              options.Package,
+		Output:               output,
+		Description:          strings.TrimSpace(options.Description),
+		Author:               strings.TrimSpace(options.Author),
+		Provider:             providerName(options.Package),
+		WithMigrations:       options.WithMigrations,
+		DryRun:               options.DryRun,
+		InPlace:              options.InPlace,
+		Files:                []string{},
+	}
 	if profile.Family == FamilyLibrary && profile.Delivery == DeliveryEmbedded {
 		result.Provider = ""
 		if options.InPlace {

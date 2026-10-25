@@ -1,10 +1,20 @@
-# Gorazana Package Skeleton
+# <img src="docs/assets/package-skeleton.svg" width="56" height="56" alt="" align="absmiddle" /> Gorazana Package Skeleton
 
-**Create your own Goravel package, or a plain Go library, in a few minutes, with tests, coverage reports and GitHub workflows already set up.**
+Create Goravel packages and standalone Go libraries with a guided terminal wizard.
 
-You answer a few questions in your terminal. The skeleton then turns itself (or a new folder) into your package: working example code, a test application (the *workbench*), a complete test suite, coverage reports and CI.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+[![Go: 1.25+](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![Goravel: 1.18](https://img.shields.io/badge/Goravel-1.18-6366F1?style=flat-square)](go.mod)
+[![CI: workflows included](https://img.shields.io/badge/CI-workflows%20included-64748B?style=flat-square)](.github/workflows/ci.yml)
 
-**Contents:** [What you need](#what-you-need) · [1. Create your package](#1-create-your-package) · [2. Check that everything works](#2-check-that-everything-works) · [3. Check test coverage](#3-check-test-coverage) · [4. Develop your package](#4-develop-your-package) · [5. Install it in a Goravel app](#5-install-it-in-a-goravel-app) · [Choosing a package type](#choosing-a-package-type) · [More detail](#more-detail)
+[![Package baseline: 92.24%](https://img.shields.io/badge/Package%20baseline-92.24%25-2EA44F?style=flat-square)](docs/COVERAGE_BASELINE.md)
+[![Workbench baseline: 86.02%](https://img.shields.io/badge/Workbench%20baseline-86.02%25-97CA00?style=flat-square)](docs/COVERAGE_BASELINE.md)
+
+Coverage badges show the recorded baseline, not a fresh measurement of this checkout.
+
+Choose your starting code, then develop with tests, coverage tooling and GitHub workflows. Goravel packages also include a development workbench.
+
+[Get started](#1-create-your-package) · [Run tests](#2-check-that-everything-works) · [Measure coverage](#3-check-test-coverage) · [Package types](#choosing-a-package-type) · [More detail](#more-detail)
 
 ## What you need
 
@@ -27,7 +37,7 @@ The **package studio** opens and walks you through four short steps:
 1. **Name your package**: your GitHub account and a package name. Together they form the import path, for example `github.com/you/my-package`. Nothing is created on GitHub.
 2. **Describe it**: the Go package name, a one-line description and the author.
 3. **Choose what you are building**: the [package type](#choosing-a-package-type), how apps install it, and which example code to include.
-4. **Choose where it is created**: in this folder, or a new one.
+4. **Choose a destination**: use this folder, or enter a new path such as `../billing`. Setup creates the new folder after confirmation.
 
 Every question explains itself, and suggests a safe answer when you are unsure. Use the arrow keys or Tab to move, Space to tick a checkbox, Enter to continue, and Ctrl+C to cancel. **Nothing is written until you see the summary and choose "Create the package".** The default choice is to cancel.
 

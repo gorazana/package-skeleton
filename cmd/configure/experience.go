@@ -95,7 +95,7 @@ func runExperience(ctx context.Context, source string, options scaffold.Options,
 			identity.repository = "example"
 		}
 	}
-	ui := &formPresenter{UI: terminal.New(input, output, policy), previewOnly: options.DryRun}
+	ui := &formPresenter{UI: terminal.New(input, output, policy), previewOnly: options.DryRun, source: source}
 	// Start on a clearly separated block: the studio usually follows git clone
 	// or go run output in the same terminal.
 	cancelHint := "Ctrl+C to cancel."
@@ -114,6 +114,7 @@ func runExperience(ctx context.Context, source string, options scaffold.Options,
 type formPresenter struct {
 	*terminal.UI
 	previewOnly bool
+	source      string
 }
 
 // Families describe what a package is for, in the words of its user.
@@ -355,7 +356,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 	if o.Profile.Family != scaffold.FamilyLibrary {
 		mode, err = p.WithHint("Step 4 of 4 · Choose a destination.").Select(ctx, "Where should your package be created?", []terminal.Option{
 			{Label: "This folder", Value: "in-place", Help: "turns this copy of the template into your package (keeps Git history)"},
-			{Label: "New folder", Value: "copy", Help: "leaves this template untouched"},
+			{Label: "Create in a new folder", Value: "copy", Help: "keeps this template unchanged"},
 		}, mode)
 		if err != nil {
 			return err
@@ -368,7 +369,7 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		if o.Output == "" || state.outputDerived {
 			o.Output = filepath.Join("..", state.repository)
 		}
-		value, err = p.WithHint("Must not exist. Use ../billing to create a sibling folder.").Input(ctx, "Folder for the new package", o.Output, nil)
+		value, err = p.destination(ctx, p.source, o.Output)
 		if err != nil {
 			return err
 		}
@@ -410,8 +411,10 @@ func choiceLabel(choices []terminal.Option, value string) string {
 
 func (p *formPresenter) Review(ctx context.Context, r scaffold.Result) (string, error) {
 	mode := "New folder"
+	locationLabel := "Folder to create"
 	if r.InPlace {
 		mode = "This folder; Git history kept"
+		locationLabel = "Location"
 	}
 	rows := []terminal.Row{
 		{Label: "Import path", Value: r.Module},
@@ -422,7 +425,7 @@ func (p *formPresenter) Review(ctx context.Context, r scaffold.Result) (string, 
 		{Label: "Files apps may copy", Value: listOrNone(r.PublishGroups)},
 		{Label: "Goravel services used", Value: listOrNone(r.Native)},
 		{Label: "Apps may take over code", Value: yesNo(r.AllowSourceOwnership)},
-		{Label: "Location", Value: r.Output},
+		{Label: locationLabel, Value: r.Output},
 		{Label: "Mode", Value: mode},
 		{Label: "Files to write", Value: strconv.Itoa(len(r.Files))},
 		{Label: "Example migrations", Value: migrationDefault(r.WithMigrations)},

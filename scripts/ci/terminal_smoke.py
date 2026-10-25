@@ -144,7 +144,7 @@ def run(binary, output, no_color, complete, rows=34, cols=100):
             session.expect('Which files may apps copy and customise?');session.send(b'\r')
             session.expect('Allow full-source copying?');session.send(b'\r')
             session.expect('Where should your package be created?');session.send(b'\r')
-            session.expect('Folder for the new package');session.send(b'\r')
+            session.expect('New package folder path');session.send(b'\r')
             session.expect('Please check your choices')
             session.expect('Ready?');session.send(b'\r')
             session.finish()
@@ -158,6 +158,25 @@ def run(binary, output, no_color, complete, rows=34, cols=100):
                 if any(30<=value<=49 or 90<=value<=107 for value in codes):
                     raise AssertionError('NO_COLOR output contained a colour escape')
         print('PASS: rich checkbox/select preview and safe cancel' if complete else 'PASS: colourful selection, terminal resize and Ctrl-C cancellation')
+    finally:
+        session.close()
+
+
+def run_help(binary, cols, extra=(), no_color=False):
+    session = Session([str(binary), '--help', *extra], no_color, 24, cols)
+    try:
+        session.finish(timeout=15)
+        clean = session.clean().replace('\r', '')
+        for heading in ('GORAZANA', 'Examples', 'Start here', 'Package details', 'Starter code', 'Terminal'):
+            assert heading in clean, f'Help omitted {heading!r}'
+        # Help contains ordinary Latin text, so characters equal terminal cells.
+        assert all(len(line) <= cols - 2 for line in clean.splitlines()), 'Help overflowed the terminal width'
+        coloured = any(any(30 <= int(code) <= 49 or 90 <= int(code) <= 107
+                          for code in parameters.split(b';') if code)
+                       for parameters in SGR.findall(bytes(session.data)))
+        expected = not no_color and not extra
+        assert coloured == expected, f'Help colour policy failed: {extra}, NO_COLOR={no_color}'
+        print(f'PASS: help layout at {cols} columns, colours={coloured}')
     finally:
         session.close()
 
@@ -177,6 +196,11 @@ def main():
             build+=['-cover','-covermode=atomic','-coverpkg=./...']
             os.environ['GOCOVERDIR']=coverage
         subprocess.run(build+['-o',str(binary),'./cmd/configure'],cwd=ROOT,check=True)
+        for cols in (20, 62, 80, 100):
+            run_help(binary, cols)
+        for extra in (('--no-color',), ('--accessible',), ('--ui=plain',)):
+            run_help(binary, 80, extra)
+        run_help(binary, 80, no_color=True)
         for rows, cols in ((24, 62), (24, 80), (34, 100)):
             run(binary,folder/f'cancelled-monochrome-{cols}',True,True,rows,cols)
         run(binary,folder/'cancelled-colour',False,False)

@@ -16,7 +16,7 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 		"package.gorazana.json": fmt.Sprintf("{\"schema\":1,\"module\":%q,\"name\":%q,\"family\":\"library\",\"delivery\":\"embedded\",\"capabilities\":[],\"components\":{}}\n", result.Module, result.Package),
 		"package.go":            "// Package " + result.Package + " " + result.Description + "\npackage " + result.Package + "\n",
 		"package_test.go":       "package " + result.Package + "\n\nimport \"testing\"\n\n// TestPackageCompiles only proves the package builds. Replace it with tests\n// of your first exported behaviour; coverage reports N/A until code exists.\nfunc TestPackageCompiles(t *testing.T) {}\n",
-		"README.md":             "# " + RepositoryName(result.Module) + "\n\n" + result.Description + "\n\nModule: " + result.Module + "\n\nEmbedded Go library: no Goravel dependency or published resources.\n\n" + libraryTesting,
+		"README.md":             "# " + RepositoryName(result.Module) + "\n\n" + result.Description + "\n\n" + libraryReadmeBadges + "\nModule: " + result.Module + "\n\nEmbedded Go library: no Goravel dependency or published resources.\n\n" + libraryTesting,
 		".gitignore":            "/vendor/\n/.build/\n",
 	}
 	// Share release/community assets instead of maintaining a less capable
@@ -70,6 +70,12 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 	sort.Slice(files, func(i, j int) bool { return files[i].name < files[j].name })
 	return files, nil
 }
+
+// Library badges describe shipped assets, not verification results.
+const libraryReadmeBadges = `[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+[![Go: 1.25+](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![CI: workflows included](https://img.shields.io/badge/CI-workflows%20included-64748B?style=flat-square)](.github/workflows/ci.yml)
+`
 
 // libraryMakefile mirrors the framework targets. Library-only scopes that do
 // not exist say "not applicable" rather than failing or claiming to pass.

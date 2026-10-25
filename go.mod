@@ -9,6 +9,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.6
 	github.com/dave/dst v0.27.4
 	github.com/goravel/framework v1.18.0
+	github.com/muesli/termenv v0.16.0
 	github.com/urfave/cli/v3 v3.10.1
 	golang.org/x/mod v0.37.0
 	golang.org/x/term v0.44.0
@@ -58,7 +59,6 @@ require (
 	github.com/mitchellh/hashstructure/v2 v2.0.2 // indirect
 	github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6 // indirect
 	github.com/muesli/cancelreader v0.2.2 // indirect
-	github.com/muesli/termenv v0.16.0 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.4 // indirect
 	github.com/pterm/pterm v0.12.83 // indirect
 	github.com/rivo/uniseg v0.4.7 // indirect

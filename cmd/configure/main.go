@@ -45,41 +45,39 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	var components string
 	flags := flag.NewFlagSet("configure", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	flags.StringVar(&terminalMode, "ui", "auto", "Terminal UI: auto, rich or plain")
-	flags.BoolVar(&accessible, "accessible", false, "Use line-oriented prompts suitable for screen readers")
-	flags.BoolVar(&noColor, "no-color", false, "Disable colour without disabling keyboard navigation")
-	flags.StringVar(&identity.owner, "owner", "", "GitHub username or organization; prefill the wizard")
-	flags.StringVar(&identity.repository, "name", "", "Repository name, for example goravel-example; prefill the wizard")
-	flags.StringVar(&components, "components", "", "Optional business examples: http,database,commands or none; omitted uses the family preset")
-	flags.StringVar(&publishResources, "publish", "", "Publishable Goravel resource groups: config,provider,stubs,migrations or none")
-	flags.StringVar(&nativeContracts, "native", "", "Comma-separated host Goravel contract requirements (cache,log,auth,orm,queue,storage etc.)")
-	flags.StringVar(&options.Module, "module", "", "Advanced: full Go module path, including a custom host or /v2 suffix; replaces --owner and --name")
-	flags.StringVar(&options.Package, "package", "", "Lowercase Go package identifier (suggested from the repository name)")
-	flags.StringVar(&options.Output, "output", "", "Create a copy in a new directory outside this source; its parent must exist")
-	flags.StringVar(&options.Description, "description", "", "Package description (defaults from template.json)")
-	flags.StringVar(&options.Author, "author", "", "Package author (defaults from template.json)")
-	flags.StringVar((*string)(&options.Profile.Family), "family", "", "Package family: library, framework, api, admin, domain, adapter, tool")
-	flags.StringVar((*string)(&options.Profile.Delivery), "delivery", "", "Package delivery: embedded, hybrid, application-owned")
-	flags.BoolVar(&options.AllowSourceOwnership, "allow-source-ownership", false, "Allow consumers to adopt a complete editable local module (automatic with application-owned delivery)")
-	flags.BoolVar(&options.WithMigrations, "with-migrations", false, "Enable the example migration by default; never run it automatically")
-	flags.BoolVar(&options.DryRun, "dry-run", false, "Validate all files and print the planned result without writing")
-	flags.BoolVar(&options.InPlace, "in-place", false, "Configure this folder and remove template-only files (default for the wizard and --yes)")
-	flags.BoolVar(&interactive, "interactive", false, "Always ask questions, including with a complete legacy scripted command")
-	flags.BoolVar(&yes, "yes", false, "Skip questions; requires --owner and --name, or --module; emit JSON")
+	flags.StringVar(&terminalMode, "ui", "auto", "Presentation `mode`: auto, rich or plain")
+	flags.BoolVar(&accessible, "accessible", false, "Use screen-reader-friendly prompts")
+	flags.BoolVar(&noColor, "no-color", false, "Disable colours; keep keyboard navigation")
+	flags.StringVar(&identity.owner, "owner", "", "GitHub `account` or organization")
+	flags.StringVar(&identity.repository, "name", "", "Repository `name`, e.g. billing")
+	flags.StringVar(&components, "components", "", "Example `list`: http,database,commands or none (default: family preset)")
+	flags.StringVar(&publishResources, "publish", "", "Copyable `groups`: config,provider,stubs,migrations or none")
+	flags.StringVar(&nativeContracts, "native", "", "Required Goravel `services`, e.g. cache,log,orm")
+	flags.StringVar(&options.Module, "module", "", "Full import `path`; replaces --owner and --name")
+	flags.StringVar(&options.Package, "package", "", "Go package `identifier` (default: derived from name)")
+	flags.StringVar(&options.Output, "output", "", "Create in a new `folder` outside this template")
+	flags.StringVar(&options.Description, "description", "", "README `text` (default: template.json)")
+	flags.StringVar(&options.Author, "author", "", "Maintainer `name` (default: template.json)")
+	flags.StringVar((*string)(&options.Profile.Family), "family", "", "Starter `kind`: library, framework, api, admin, domain, adapter, tool")
+	flags.StringVar((*string)(&options.Profile.Delivery), "delivery", "", "Install `mode`: embedded, hybrid or application-owned")
+	flags.BoolVar(&options.AllowSourceOwnership, "allow-source-ownership", false, "Let apps copy and maintain the full source")
+	flags.BoolVar(&options.WithMigrations, "with-migrations", false, "Enable example migrations; setup runs none")
+	flags.BoolVar(&options.DryRun, "dry-run", false, "Preview changes without writing files")
+	flags.BoolVar(&options.InPlace, "in-place", false, "Use this folder; remove template-only files (default)")
+	flags.BoolVar(&interactive, "interactive", false, "Always open the wizard, even with complete flags")
+	flags.BoolVar(&yes, "yes", false, "Skip prompts; emit JSON (requires identity)")
+	var helpErr error
 	flags.Usage = func() {
-		fmt.Fprintln(stdout, "Usage: go run ./cmd/configure [options]")
-		fmt.Fprintln(stdout, "       go run ./cmd/configure --owner your-org --name goravel-example")
-		fmt.Fprintln(stdout, "       go run ./cmd/configure --yes --owner your-org --name goravel-example")
-		fmt.Fprintln(stdout, "       go run ./cmd/configure --yes --module example.com/team/goravel-example/v2")
-		fmt.Fprintln(stdout, "Run from the template root. No arguments starts the in-place wizard; optional flags prefill editable answers.")
-		fmt.Fprintln(stdout, "--yes emits JSON. Complete legacy --module + --package + --in-place/--output commands also emit JSON; --interactive opens the wizard.")
-		fmt.Fprintln(stdout, "Copy destinations must be new. The command does not rename this folder, access the network, or modify Git.")
-		flags.SetOutput(stdout)
-		flags.PrintDefaults()
-		flags.SetOutput(stderr)
+		environment := terminal.Detect(nil, stdout, false)
+		helpErr = writeHelp(stdout, flags, helpWidth(stdout), helpUsesColor(args, flags, environment))
 	}
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
+	parseErr := flags.Parse(args)
+	if helpErr != nil {
+		fmt.Fprintln(stderr, "configure: write help:", helpErr)
+		return 1
+	}
+	if parseErr != nil {
+		if errors.Is(parseErr, flag.ErrHelp) {
 			return 0
 		}
 		return 2

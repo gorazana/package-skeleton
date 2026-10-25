@@ -181,6 +181,8 @@
     ".coverage-baseline.json",
     ".coverage-workbench-baseline.json",
     "docs/COVERAGE_BASELINE.md",
-    "docs/development"
+    "docs/development",
+    "docs/assets/package-skeleton.svg",
+    "docs/assets/README.md"
   ]
 }
