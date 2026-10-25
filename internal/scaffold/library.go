@@ -74,9 +74,11 @@ func libraryFiles(root *os.Root, result Result) ([]file, error) {
 // libraryMakefile mirrors the framework targets. Library-only scopes that do
 // not exist say "not applicable" rather than failing or claiming to pass.
 const libraryMakefile = `GO ?= go
-.PHONY: test vet verify integration coverage coverage-all coverage-check coverage-release coverage-baseline coverage-workbench coverage-workbench-baseline coverage-report-tests
+.PHONY: test test-fast vet verify integration coverage coverage-all coverage-check coverage-release coverage-baseline coverage-workbench coverage-workbench-baseline coverage-report-tests
 test:
 	$(GO) test -race -count=1 ./...
+test-fast:
+	$(GO) test -short -count=1 ./...
 vet:
 	$(GO) vet ./...
 verify:
@@ -100,14 +102,17 @@ coverage-baseline: coverage-report-tests
 	python3 scripts/coverage/gate.py coverage/report.json --set-baseline
 `
 
-const libraryTesting = "## Testing quick start\n\n" +
+const libraryTesting = "## Check tests and coverage\n\n" +
 	"```sh\n" +
-	"go mod download                        # install dependencies\n" +
-	"go test -count=1 -run '^TestName$' .   # run one test\n" +
-	"make test                              # all tests with the race detector\n" +
-	"make verify                            # everything CI runs\n" +
-	"make coverage                          # coverage report in coverage/ (open coverage/index.html)\n" +
-	"make coverage-baseline                 # record this library's own baseline; review and commit it\n" +
+	"go mod download                        # install dependencies (once)\n" +
+	"make test-fast                         # quick check while you work\n" +
+	"make test                              # every test, with the race detector\n" +
+	"make verify                            # everything CI runs; ends with \"Package verification passed.\"\n" +
+	"go test -count=1 -run '^TestName$' -v . # one test\n" +
+	"make coverage                          # then open coverage/index.html: red lines never ran\n" +
 	"```\n\n" +
-	"A new library has no code yet, so its coverage is reported as N/A until you add some. " +
-	"See [testing and coverage](docs/TESTING_AND_COVERAGE.md) for reports, the regression gate and pull-request evidence.\n"
+	"Each package prints `ok` or `FAIL`; any failure makes the command exit with an error. " +
+	"The last lines of `make coverage` show the percentage and the gate: `PASS` (at or above your baseline), " +
+	"`FAIL` (below it) or `NOT RUN` (no baseline yet). A new library has no code, so coverage is N/A until you add some. " +
+	"Then record your own baseline with `make coverage-baseline` and commit `.coverage-baseline.json`.\n\n" +
+	"See [testing and coverage](docs/TESTING_AND_COVERAGE.md) for the reports, the regression gate and pull-request evidence.\n"

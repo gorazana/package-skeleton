@@ -103,10 +103,15 @@ func openStudioTerminal(t *testing.T) (*os.File, *os.File) {
 }
 
 func TestRichStudioCollectsEveryAnswerThroughTheKeyboard(t *testing.T) {
+	if isolateLibraryRaces(t) {
+		return
+	}
 	controller, tty := openStudioTerminal(t)
 	view := &screen{}
 	go view.consume(t, controller)
-	t.Cleanup(func() { tty.Close(); controller.Close() })
+	// The terminal side stays open: Bubble Tea's input goroutine may outlive
+	// the program and still be reading it.
+	t.Cleanup(func() { controller.Close() })
 	t.Chdir(repositoryRoot(t))
 
 	result := make(chan error, 1)
@@ -162,10 +167,15 @@ func TestRichStudioCollectsEveryAnswerThroughTheKeyboard(t *testing.T) {
 }
 
 func TestRichStudioCancellationLeavesNothingChanged(t *testing.T) {
+	if isolateLibraryRaces(t) {
+		return
+	}
 	controller, tty := openStudioTerminal(t)
 	view := &screen{}
 	go view.consume(t, controller)
-	t.Cleanup(func() { tty.Close(); controller.Close() })
+	// The terminal side stays open: Bubble Tea's input goroutine may outlive
+	// the program and still be reading it.
+	t.Cleanup(func() { controller.Close() })
 	t.Chdir(repositoryRoot(t))
 	result := make(chan error, 1)
 	go func() {

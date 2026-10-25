@@ -1,12 +1,20 @@
 # Gorazana Package Skeleton
 
-**A configurable package studio for native Goravel packages and independent Go libraries.**
+**Create your own Goravel package, or a plain Go library, in a few minutes, with tests, coverage reports and GitHub workflows already set up.**
 
-Choose a package family, optional components, native framework contracts and source-ownership policy. Preview the result, then generate a real package with its own tests, a consuming workbench where appropriate, and GitHub verification and release workflows.
+You answer a few questions in your terminal. The skeleton then turns itself (or a new folder) into your package: working example code, a test application (the *workbench*), a complete test suite, coverage reports and CI.
 
-Requires **Go 1.25+**. Framework packages target **Goravel 1.18**; the workbench uses the official Gin and SQLite adapters. Verification shortcuts also require Bash, Python 3, Git and a C compiler for race/SQLite checks. Plain libraries have no Goravel runtime dependency.
+**Contents:** [What you need](#what-you-need) · [1. Create your package](#1-create-your-package) · [2. Check that everything works](#2-check-that-everything-works) · [3. Check test coverage](#3-check-test-coverage) · [4. Develop your package](#4-develop-your-package) · [5. Install it in a Goravel app](#5-install-it-in-a-goravel-app) · [Choosing a package type](#choosing-a-package-type) · [More detail](#more-detail)
 
-## Start the package studio
+## What you need
+
+- **Go 1.25 or newer.** Framework packages target **Goravel 1.18**.
+- **Git**, **Make**, **Bash** and **Python 3** for the check and coverage commands. On Windows, use Git Bash.
+- A **C compiler** for the race detector and SQLite (`gcc` or `clang`; on macOS, `xcode-select --install`).
+
+Plain Go libraries do not depend on Goravel at all.
+
+## 1. Create your package
 
 ```sh
 git clone https://github.com/gorazana/package-skeleton.git my-package
@@ -14,32 +22,128 @@ cd my-package
 go run ./cmd/configure
 ```
 
-In an interactive terminal this opens the package studio: a separated banner, then four short steps (name, description, what you are building, where to create it). Every question explains itself in plain language and suggests a safe answer when you are unsure. Use the arrow keys or Tab to move, Space to tick checkboxes, Enter to continue and Ctrl-C to cancel. Nothing is written until you review the summary and choose **Create the package**; the default choice is cancel. See [the terminal guide](docs/TERMINAL.md) for every question.
+The **package studio** opens and walks you through four short steps:
 
-`--ui=plain` provides the complete line-oriented form; `--accessible` also chooses that presenter. `NO_COLOR=1` or `--no-color` removes colour without disabling keyboard navigation. CI and redirected streams do not receive cursor animation. Existing line-oriented scripted transcripts remain compatible in automatic mode; use explicit `--yes` flags and JSON for new automation.
+1. **Name your package**: your GitHub account and a package name. Together they form the import path, for example `github.com/you/my-package`. Nothing is created on GitHub.
+2. **Describe it**: the Go package name, a one-line description and the author.
+3. **Choose what you are building**: the [package type](#choosing-a-package-type), how apps install it, and which example code to include.
+4. **Choose where it is created**: in this folder, or a new one.
 
-The wizard can configure a clone in place or create a new directory. In-place configuration keeps Git history and unrelated files, removes template-authoring tools, and leaves the directory name unchanged. A pure library is generated into a new directory to avoid destructive conversion of a framework checkout.
+Every question explains itself, and suggests a safe answer when you are unsure. Use the arrow keys or Tab to move, Space to tick a checkbox, Enter to continue, and Ctrl+C to cancel. **Nothing is written until you see the summary and choose "Create the package".** The default choice is to cancel.
 
-## Testing quick start
+Prefer typing answers line by line, or using a screen reader? Run `go run ./cmd/configure --ui=plain` (or `--accessible`). `NO_COLOR=1` turns off colour. For scripts, see [scripted creation](#scripted-creation).
+
+> If you cloned this repository (instead of using GitHub's **Use this template** button), point `origin` at your own repository before pushing: `git remote set-url origin <your-repo-url>`. The studio never changes Git remotes.
+
+## 2. Check that everything works
+
+Run these from your package folder. Each one prints `ok` for every package that passed and `FAIL` for any that failed. A command that fails always exits with an error, so you cannot miss it.
+
+| Run | What it checks | Time* |
+| --- | --- | --- |
+| `make test-fast` | All unit and feature tests, skipping the slow generator suites. Use it while you work. | ~15 s |
+| `make test` | Every test, with Go's race detector | ~10 min |
+| `make integration` | Installs the package into a real, temporary Goravel application and uses it end to end | ~15 s |
+| `make -C workbench verify` | The workbench (a real Goravel app using your package): HTTP routes, database, live reload | ~3 min |
+| `make verify` | **Everything CI runs**: formatting, `go vet`, all tests with the race detector, integration, workbench, terminal tests, and a check that `go.mod` is tidy. Ends with `Package verification passed.` | ~14 min |
+
+\*Measured on a 4-core Linux machine. Generated packages are much faster, because they do not carry the generator's own test suite.
+
+**Run a single test:**
 
 ```sh
-go mod download                       # dependencies (workbench: go -C workbench mod download)
-go test -count=1 -run '^TestName$' ./internal/scaffold   # one test
-make test                             # all root tests with the race detector
-make integration                      # real consuming Goravel application (tests/e2e)
-make verify                           # everything CI runs
-make coverage                         # HTML/Markdown/JSON report in coverage/ (open coverage/index.html)
-make coverage-all                     # root and workbench, measured separately
-make coverage-check                   # compare the last reports with the committed baselines
+go test -count=1 -run '^TestName$' ./path/to/package   # add -v to see each test's name and log
 ```
 
-The full root suite (including generator consumer tests) takes several minutes; `make` targets set a 30–45 minute timeout. A plain `go test ./...` hits Go's default 10-minute limit, so pass `-timeout=30m`. Coverage, baselines, CI evidence and release steps are explained in [Testing and coverage](docs/TESTING_AND_COVERAGE.md); the current measurement is in [the coverage baseline](docs/COVERAGE_BASELINE.md).
+`-count=1` makes Go run the test again instead of reusing a cached result. To find test names, run `go test -list . ./path/to/package`.
 
-## Families are presets, not rigid templates
+> Running plain `go test ./...` on the skeleton itself? Add `-timeout=30m`: the generator suite needs longer than Go's default 10 minutes. The `make` targets already do this.
 
-| Studio choice (`--family`) | Choose it when you are building… | Example code included by default |
+**Optional: PostgreSQL.** The workbench uses SQLite by default. To check the database code on PostgreSQL 16 as well, point the test at an empty database:
+
+```sh
+WORKBENCH_POSTGRES_HOST=127.0.0.1 WORKBENCH_POSTGRES_USER=postgres \
+WORKBENCH_POSTGRES_PASSWORD=secret WORKBENCH_POSTGRES_DATABASE=workbench \
+go -C workbench test -count=1 -run '^TestWorkbenchPostgreSQL$' -v .
+```
+
+Without those variables the test is skipped, and the output says PostgreSQL was **not** verified.
+
+## 3. Check test coverage
+
+Coverage shows which lines of your code the tests actually ran.
+
+```sh
+make coverage       # the package itself: about 30 seconds in a new package, 12 minutes on the skeleton
+make coverage-all   # the package and the workbench, measured separately
+```
+
+**Read the result in your terminal.** The last lines look like this:
+
+```text
+Root-module coverage: 92.24% (3516/3812 statements, 45 files, 0 with zero coverage)
+PASS: coverage gate passed: 92.24% >= required 91.24% (2.76 points below the 95% target)
+```
+
+The gate line can say three things:
+
+| Gate says | Meaning |
+| --- | --- |
+| `PASS` | Coverage is at or above your committed baseline. |
+| `FAIL: coverage regression` | Coverage dropped below the baseline. The command fails, and so does CI. |
+| `NOT RUN` | This package has no baseline yet, so nothing was checked. That is not a pass; see below. |
+
+**Read the details in `coverage/`:**
+
+| File | Open it to… |
+| --- | --- |
+| `coverage/index.html` | See your code line by line in a browser. **Red lines never ran**, green lines did. Start here. |
+| `coverage/report.md` | Read a summary: totals, coverage per package, files with zero coverage, functions below 80%, and which test suites were included |
+| `coverage/report.json` | Feed the same data to tools |
+| `coverage/summary.txt` | See Go's own per-function list (`go tool cover -func`) |
+| `coverage/workbench.html`, `workbench.md` | Check the workbench's own coverage (from `make coverage-all`) |
+
+**Set up the regression gate** in a new package (do it once, then whenever coverage improves):
+
+```sh
+make coverage          # 1. measure
+make coverage-baseline # 2. record the result in .coverage-baseline.json
+git add .coverage-baseline.json && git commit -m "Record coverage baseline"   # 3. commit it after review
+```
+
+From then on, `make coverage` fails if coverage falls more than one point below that baseline. `make coverage-check` re-checks the last report without re-running the tests. Packages generated from this skeleton start with **no** baseline: each package measures and records its own.
+
+A higher number is not the goal in itself. Write tests that check real behaviour, especially failures and edge cases; the coverage follows. The current measurement for the skeleton is in [docs/COVERAGE_BASELINE.md](docs/COVERAGE_BASELINE.md).
+
+## 4. Develop your package
+
+Framework packages come with a **workbench**: an ordinary Goravel application in `workbench/` that already uses your package.
+
+```sh
+go run -C workbench ./cmd/workbench serve
+```
+
+This prepares the environment (including the application key) and starts the app with live reload. Open `http://127.0.0.1:3000/<package>?name=Ada`. Save a file in the package or the workbench, and the app rebuilds itself. Use `serve --no-watch` to run once, or `setup` to only prepare it.
+
+Your package code lives in familiar folders: `core/services`, `core/actions`, `core/queries`, `core/models`, `core/http`, `core/providers` and `core/console`. Only the folders your choices need are generated. The workbench is not shipped to people who install your package.
+
+## 5. Install it in a Goravel app
+
+In a Goravel application:
+
+```sh
+go run . artisan package:install github.com/you/my-package@v0.1.0
+go run . artisan my_package:publish --interactive   # choose files to copy into the app and customise
+go run . artisan my_package:adopt --dry-run --json  # preview taking over the full source (if allowed)
+```
+
+Publishing shows exactly what will change before it writes anything. It never overwrites files the app has edited, unless you pass `--force`. No command ever runs database migrations by itself. See [publishing and ownership](docs/PUBLISHING.md).
+
+## Choosing a package type
+
+| Package type (`--family`) | Choose it when you are building… | Example code included |
 | --- | --- | --- |
-| Goravel package (`framework`, recommended) | a feature for Goravel apps: settings, routes, tables and commands, with a test app | Web route, database, console command |
+| Goravel package (`framework`), **recommended** | a feature for Goravel apps: settings, routes, tables and commands, with a test app | Web route, database, console command |
 | Plain Go library (`library`) | reusable Go code for any project, without Goravel | None |
 | Web API (`api`) | HTTP endpoints with controllers and input validation | Web route, console command |
 | Business module (`domain`) | a complete feature such as billing or inventory | Web route, database, console command |
@@ -47,73 +151,59 @@ The full root suite (including generator consumer tests) takes several minutes; 
 | Service connector (`adapter`) | a bridge to an outside service (payments, email, storage) | None |
 | Developer tool (`tool`) | Artisan commands for developers | Console command |
 
-Use `--components http,database,commands` or any subset; `--components none` omits all business examples. Lifecycle commands are separate from the optional greeting command. These presets do not implement the business functionality of Media, Billing, Defender or other future packages. The admin preset does **not** install a finished Vue/Inertia UI: `resources/frontend` and the frontend guides are extension points.
+You can change the example code with `--components` (any of `http`, `database` and `commands`, or `none`). The admin type does **not** include a finished admin UI: `resources/frontend` is a place to add one.
 
-## Delivery and ownership
+**How apps install it (`--delivery`):**
 
-**Embedded:** the application consumes the Go dependency; no resources are exposed for publication. **Hybrid:** the implementation remains a dependency while selected configuration, provider, migration and stub files may be published. **Application-owned:** native installation adopts the runtime source into a new local Go module, normally `modules/<package>`, and records an explicit host `go.mod` replacement. Imports remain valid, and `go get` cannot silently overwrite that local copy.
+| Style | Meaning |
+| --- | --- |
+| `hybrid` (recommended) | A normal Go dependency, updated with `go get`. Apps may also copy chosen files, such as settings, to customise them. |
+| `embedded` | A normal Go dependency only; nothing is copied into the app. |
+| `application-owned` | Installing copies all of the package's code into the app (`modules/<package>`), so the app can edit it freely. Updates are then up to the app. |
 
-The six framework families support all three modes. Plain Go libraries use embedded delivery. Authors may separately allow source adoption in an embedded or hybrid package with `--allow-source-ownership`; source ownership is mandatory for application-owned delivery. Copyright and licence terms remain in force; ownership here means responsibility for maintaining source.
+Plain libraries always use `embedded`.
+
+## More detail
+
+### Scripted creation
+
+Every studio answer has a flag. `--yes` skips the questions and prints the result as JSON; `--dry-run` validates without writing anything.
 
 ```sh
-# A database-free API package with selective publishing and native host services.
-go run ./cmd/configure --yes --owner gorazana --name webhooks \
+# Preview a database-free API package, then remove --dry-run to create it.
+go run ./cmd/configure --yes --owner you --name webhooks \
   --family api --delivery hybrid --components http,commands \
   --native config,log,cache --publish config,stubs \
   --allow-source-ownership --output ../webhooks --dry-run
 
-# Remove --dry-run to create the reviewed package. The destination must not exist.
-# A standalone library:
-go run ./cmd/configure --yes --owner gorazana --name collections \
-  --family library --delivery embedded --output ../collections
+# A standalone Go library in a new folder.
+go run ./cmd/configure --yes --owner you --name collections --family library --output ../collections
 ```
 
-`--with-migrations` controls registration of the example migration, **not execution**. It requires the database component. `--publish migrations` is an independent decision to allow source publication. The generated `package.gorazana.json` records the resolved family, delivery, components, native contracts and ownership policy.
+- `--with-migrations` switches on the example migration by default. It never runs the migration.
+- `--native` lists the Goravel services your package uses (cache, log, and so on). The app provides them; the package never creates its own.
+- The generated `package.gorazana.json` records every choice.
 
-## Goravel native first
+### Goravel native first
 
-Use the host's existing configuration, logging, cache, auth, authorization, ORM, storage, queue, mail, validation, routing and scheduler implementations. `--native` records validated contract requirements and native provider ordering; it does not create drivers or replace the application's services. The root `ServiceProvider.Factory` receives `foundation.Application` and typed package options for custom implementations and test doubles. Optional services should be resolved lazily at the operation boundary.
+Packages use the host app's own configuration, logging, cache, auth, ORM, storage, queues, mail, validation, routing and scheduler. Apps can replace the package's service through `ServiceProvider.Factory`, which is also how tests substitute doubles.
 
-Package implementation lives in familiar `core/services`, `core/actions`, `core/queries`, `core/models`, `core/http`, `core/providers` and `core/console` folders, generated only where relevant. The workbench is a separate ordinary Goravel application with its own `app/`, `bootstrap/`, `config/`, `routes/` and database. The root provider and public contracts stay small.
+### CI and releases
 
-## Develop a framework package
+Each generated package includes GitHub CI and a release workflow, plus issue and PR templates and contributor, security and support guides.
 
-```sh
-go run -C workbench ./cmd/workbench serve
-```
+- **CI** runs `make verify` on Linux, macOS and Windows. It also runs coverage with the summary in the job page and the full reports attached, and a PostgreSQL 16 check.
+- **Private repositories:** hosted CI runs only after you set the repository variable `ENABLE_HOSTED_CI=true`. A **skipped** job is not a passing job.
+- **Releases** are confirmed manually, verify the exact source first, and never overwrite an existing tag.
 
-The command prepares missing environment settings and the application key, preserves existing values, and starts Air live reload. The application greeting is at `http://127.0.0.1:3000/<package>?name=Ada`. `serve --no-watch` builds and runs once. `setup` prepares without starting. Workbench/tooling modules are excluded from the consumer's Go module archive.
+See [CI and releases](docs/CI_RELEASE_RUNBOOK.md) and [release conventions](docs/RELEASING.md). Before a release, run `make coverage-release`: it fails unless every coverage scope has a committed baseline and meets it.
 
-A consumer installs through native Goravel:
+### Guides
 
-```sh
-go run . artisan package:install github.com/gorazana/example@v0.1.0
-# Commands below exist only when the author permits the corresponding capability.
-go run . artisan example:publish --interactive
-go run . artisan example:publish --tag=config --dry-run --json
-go run . artisan example:adopt --dry-run --json
-```
-
-The publish wrapper adds preview, ownership hashes, conflict detection and a recoverable source transaction to Goravel's native resource paths and registration modifiers. Updates preserve user edits; `--force` is an explicit overwrite. Source adoption refuses existing unrelated destinations. Installation, publication and uninstall never execute database migrations or delete adopted source. Read [publishing and ownership](docs/PUBLISHING.md) before automating maintenance.
-
-## Verify and release
-
-```sh
-bash scripts/ci/verify.sh       # full portable acceptance entry point
-make verify                    # package formatting, vet, race and native integration
-make -C workbench verify        # consuming application + real live reload
-```
-
-The skeleton's test suite generates all **19 supported family/delivery combinations**, compiles their real modules and consumers, and exercises representative installation/ownership flows. It also tests generated `/v2` imports, module ZIP distribution, overwrite protection, rollback and real-terminal interaction.
-
-Every generated profile includes GitHub issue/PR forms, contributor/security/support guidance, Dependabot, categorized release notes, CI and a manually confirmed semantic release workflow. Public repositories can use the hosted matrix; private hosted runs require `ENABLE_HOSTED_CI=true`. Persistent self-hosted runners accept trusted push/manual events only. Configure runner labels and release readiness explicitly; generation does not administer GitHub settings or create repositories.
-
-A release verifies the exact source before the publication job obtains write permission. Existing version tags are immutable. Go `/v2` module paths require matching major versions. See [CI and releases](docs/CI_RELEASE_RUNBOOK.md) and [release conventions](docs/RELEASING.md).
-
-If you cloned this repository rather than using GitHub's template button, point `origin` at your own repository before pushing. The generator intentionally does not change Git remotes.
-
-## Guides
-
-[Architecture](docs/ARCHITECTURE.md) · [Configuration and replacement services](docs/CONFIGURATION.md) · [Native contracts](docs/NATIVE_GORAVEL_CAPABILITIES.md) · [Terminal experience](docs/TERMINAL.md) · [Publishing and ownership](docs/PUBLISHING.md) · [Workbench](workbench/README.md) · [Frontend extension points](docs/FRONTEND.md) · [Testing](docs/TESTING.md) · [Release evidence](docs/VERIFICATION.md)
+- [Testing and coverage](docs/TESTING_AND_COVERAGE.md): every test layer, how to read reports, baselines, pull requests and CI
+- [Terminal experience](docs/TERMINAL.md): every studio question
+- [Architecture](docs/ARCHITECTURE.md) · [Configuration](docs/CONFIGURATION.md) · [Native contracts](docs/NATIVE_GORAVEL_CAPABILITIES.md)
+- [Publishing and ownership](docs/PUBLISHING.md) · [Workbench](workbench/README.md) · [Frontend extension points](docs/FRONTEND.md)
+- [Testing layers](docs/TESTING.md) · [Release evidence](docs/VERIFICATION.md) · [Coverage baseline](docs/COVERAGE_BASELINE.md)
 
 Gorazana is independent of the Goravel maintainers. [MIT licence](LICENSE).

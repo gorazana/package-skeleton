@@ -1,10 +1,14 @@
 GO ?= go
 GOFMT ?= gofmt
 
-.PHONY: test integration vet format format-check verify coverage coverage-all coverage-workbench coverage-workbench-baseline coverage-baseline coverage-check coverage-release coverage-report-tests
+.PHONY: test test-fast integration vet format format-check verify coverage coverage-all coverage-workbench coverage-workbench-baseline coverage-baseline coverage-check coverage-release coverage-report-tests
 
 test:
 	$(GO) test -race -parallel=2 -timeout=30m -count=1 ./...
+
+# Quick check while you work: skips the slow generator/consumer suites.
+test-fast:
+	$(GO) test -short -count=1 ./...
 
 vet:
 	$(GO) vet ./...
