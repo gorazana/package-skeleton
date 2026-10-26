@@ -21,11 +21,14 @@ This guide is shipped with every package generated from the Gorazana skeleton an
 
 Requirements: Go (the version in `go.mod` or newer), Bash, Make, Python 3 and a C compiler for race tests. Run the commands with `GOWORK=off` if you use a Go workspace; the scripts set it themselves.
 
+Coverage scripts preserve `GOTOOLCHAIN` when you set it. When unset, Go uses its configured default toolchain policy, including automatic version switching; set `GOTOOLCHAIN=local` explicitly to require your installed version.
+
 ## Test layers
 
 | Layer | Where | What it proves |
 | --- | --- | --- |
 | Unit | colocated `*_test.go`, `tests/unit` | Pure decisions, validation, configuration, parsing and error paths. Hand-written doubles pin each contract. |
+| Database (root) | `core/actions/store_sqlite_test.go`, `internal/testapp` | Real SQLite transactions, rollback after database faults and concurrent writers in isolated Goravel processes; included in root coverage. |
 | Feature | `tests/feature` | Package components working through Goravel's real container and facades. |
 | Integration (consumer) | `tests/e2e` (build tag `integration`) | A temporary consuming Goravel application installs the package with the real `setup` binary, publishes resources, overrides providers and uninstalls. |
 | Workbench | `workbench/` (separate Go module) | The package inside a full Goravel application: real HTTP (Gin), SQLite migrations and rollback, published resources. PostgreSQL 16: `go -C workbench test -run '^TestWorkbenchPostgreSQL$' -v .` with `WORKBENCH_POSTGRES_*` set. |
@@ -42,16 +45,18 @@ Tests use `-count=1` for evidence so cached results are never reported as a new 
 | --- | --- |
 | `coverage.out` | Go coverprofile (unit + integration, merged by block) |
 | `unit.out`, `integration.out` | The individual profiles that were merged |
-| `index.html` | `go tool cover -html` view; red lines never ran |
-| `summary.txt` | `go tool cover -func`: every function's coverage and the total |
+| `index.html` | Self-contained report with statement totals, packages, filterable file navigation, Go source highlighting, baseline/gate and measurement details; red blocks never ran, green blocks executed |
+| `summary.txt` | Advisory `go tool cover -func` summary: named functions and its function-based total; package-level function literals may be omitted |
 | `report.md` | Readable report: totals, scope, Go version, platform, suites, baseline and gate, packages, functions below 80 %, files, zero-coverage files and limitations |
 | `report.json` | The same evidence for tools and CI |
 
 `make coverage-workbench` writes `workbench.out`, `workbench.html`, `workbench-summary.txt`, `workbench.md` and `workbench.json`.
 
+The HTML report opens directly from disk and needs no network access. Choose a file or filter the file list to inspect its source; file links can be bookmarked. Open **Packages** for package totals and **Measurement details** for test suites, environment and limitations. Go renders the source coverage spans, and the HTML gate status is recorded alongside the JSON and Markdown results.
+
 ### How the numbers are measured
 
-- **Go is the source of truth.** Statement counts come from Go's coverprofile. The report must agree with `go tool cover -func` to within its one-decimal display, or the command fails.
+- **The Go coverprofile is the source of truth.** Statement totals and gates use its instrumented blocks. `go tool cover -func` provides an advisory function summary; it can omit package-level function literals and therefore report a different total. Reports explain this difference without changing the profile totals or failing the run. Malformed profiles and function-summary output still fail validation.
 - **One module per percentage.** The root percentage covers the root Go module with `-coverpkg=./...`. `workbench/` and `workbench/tools/` are separate modules: the workbench is measured and gated on its own, and the two numbers are never added together.
 - **Real consumers count, honestly.** When `tests/e2e` exists, its `setup` binary and temporary host application are built with `-cover`. The statements they execute are merged into the root profile. The host application's own code is filtered out. Set `COVERAGE_INTEGRATION=0` to skip this; the report then says **SKIPPED**.
 - **Repeated blocks are counted once.** Go writes one copy of each block per test binary when `-coverpkg` is used. Merging unit and integration profiles repeats blocks too. A block counts as covered if any copy ran.

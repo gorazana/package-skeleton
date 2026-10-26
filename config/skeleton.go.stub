@@ -44,7 +44,7 @@ func init() {
 			// Names are relative to the stub directory. Missing files fall back
 			// to the bundled resource; other read or template errors are returned.
 			// Stub contents are read on each call and require no rebuild.
-			"greeting_stub": c.Env("SKELETON_GREETING_STUB", "greeting.stub"),
+			"greeting_stub": c.Env("SKELETON_GREETING_STUB", "skeleton.stub"),
 		},
 	})
 }

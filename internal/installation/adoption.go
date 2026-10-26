@@ -188,7 +188,7 @@ func (h Host) PrepareAdoption(options AdoptionOptions) (AdoptionPlan, error) {
 	}
 	roots := options.Roots
 	if roots == nil {
-		roots = []string{"go.mod", "go.sum", "package.go", "service_provider.go", "LICENSE", "README.md", "package.gorazana.json", "app", "http", "contracts", "config", "core", "database", "facades", "routes", "resources", "internal", "setup", "cmd", "tests", "docs"}
+		roots = []string{"go.mod", "go.sum", "package.go", "skeleton_service_provider.go", "LICENSE", "README.md", "package.gorazana.json", "app", "http", "contracts", "config", "core", "database", "facades", "routes", "resources", "internal", "setup", "cmd", "tests", "docs"}
 	}
 	sources := map[string][]byte{}
 	size := int64(0)

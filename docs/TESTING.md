@@ -79,6 +79,8 @@ module. Keep that module's go.mod and go.sum tidy when updating development tool
 
 ## Environment limits
 
+Database-enabled packages also include `internal/testapp` for real SQLite tests in the root module. Its isolated subprocesses forward coverage, so transaction and concurrent-writer tests count toward the root gate. See `core/actions/store_sqlite_test.go`. Provider doubles can use `internal/testsupport.NewApplication()` for a fully initialized native container.
+
 Tests may download pinned Go modules on a cold cache. Go is required for source publication and compilation checks. Race testing needs a supported compiler/platform. SQLite workbench results do not establish PostgreSQL, MySQL or another production driver's behavior. Inertia/browser/SSR integration is an optional separate surface, not covered by the core greeting workbench.
 
 The optional hosted workflow defines compatibility lanes. Private repositories opt in with `ENABLE_HOSTED_CI=true`. A configured or skipped lane is not evidence it passed; inspect its actual run. Release claims should identify the exact commit and link successful hosted results or retained local verification logs, stating which toolchains and platforms actually ran. See [Releasing](RELEASING.md#verify-without-hosted-actions).

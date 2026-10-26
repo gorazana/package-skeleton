@@ -62,7 +62,17 @@ func TestDistributionExcludesDevelopmentModules(t *testing.T) {
 		return
 	}
 	check("selected module graph", distributionGo(t, root, "list", "-mod=readonly", "-m", "-f={{.Path}}", "all"))
-	check("package and installer import closures", distributionGo(t, root, "list", "-mod=readonly", "-deps", "-f={{.ImportPath}}", ".", "./setup"))
+	imports := distributionGo(t, root, "list", "-mod=readonly", "-deps", "-f={{.ImportPath}}", ".", "./setup")
+	check("package and installer import closures", imports)
+	// Test-only SQLite and fixture dependencies can enter the module graph,
+	// but consumers must neither import nor link them through package/setup.
+	for _, candidate := range strings.Fields(imports) {
+		for _, prefix := range []string{metadata.Module + "/internal/testapp", metadata.Module + "/internal/testsupport", "github.com/goravel/sqlite", "github.com/ncruces/go-sqlite3", "github.com/tetratelabs/wazero"} {
+			if candidate == prefix || strings.HasPrefix(candidate, prefix+"/") {
+				t.Errorf("test-only dependency %s entered runtime imports", candidate)
+			}
+		}
+	}
 }
 
 func distributionGo(t *testing.T, directory string, args ...string) string {
@@ -75,7 +85,7 @@ func distributionGo(t *testing.T, directory string, args ...string) string {
 	}
 	cmd := exec.CommandContext(ctx, goBin, args...)
 	cmd.Dir = directory
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+	cmd.Env = append(os.Environ(), "GOWORK=off")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, output)

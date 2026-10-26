@@ -260,15 +260,31 @@ func (h Host) stageWiring(writes map[string][]byte, observe func(string) (owners
 	for _, pair := range []struct {
 		original    string
 		destination *string
-	}{{h.ConfigFile, &staged.ConfigFile}, {h.ProviderFile, &staged.ProviderFile}, {h.MigrationFile, &staged.MigrationFile}, {h.StubDirectory, &staged.StubDirectory}, {h.bootstrap, &staged.bootstrap}, {h.legacy, &staged.legacy}} {
+	}{{h.ConfigFile, &staged.ConfigFile}, {h.ProviderFile, &staged.ProviderFile}, {h.StubDirectory, &staged.StubDirectory}, {h.bootstrap, &staged.bootstrap}, {h.legacy, &staged.legacy}} {
 		name, err := relocate(pair.original)
 		if err != nil {
 			return err
 		}
 		*pair.destination = name
 	}
+	staged.Migrations = append([]MigrationTarget(nil), h.Migrations...)
+	for i, migration := range h.Migrations {
+		name, err := relocate(migration.File)
+		if err != nil {
+			return err
+		}
+		staged.Migrations[i].File = name
+	}
+	if len(staged.Migrations) > 0 {
+		staged.MigrationFile = staged.Migrations[0].File
+	} else {
+		staged.MigrationFile = ""
+	}
 	staged.root = stage
-	nativePaths := []string{filepath.Join(h.root, "go.mod"), h.ConfigFile, h.ProviderFile, h.MigrationFile, h.legacy, filepath.Join(h.bootstrap, "app.go"), filepath.Join(h.bootstrap, "providers.go"), filepath.Join(h.bootstrap, "migrations.go")}
+	nativePaths := []string{filepath.Join(h.root, "go.mod"), h.ConfigFile, h.ProviderFile, h.legacy, filepath.Join(h.bootstrap, "app.go"), filepath.Join(h.bootstrap, "providers.go"), filepath.Join(h.bootstrap, "migrations.go")}
+	for _, migration := range h.Migrations {
+		nativePaths = append(nativePaths, migration.File)
+	}
 	for _, absolute := range nativePaths {
 		relative, err := relativeHostPath(h.root, absolute)
 		if err != nil {

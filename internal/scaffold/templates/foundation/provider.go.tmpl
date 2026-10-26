@@ -1,0 +1,31 @@
+package skeleton
+
+import (
+ "fmt"
+ "github.com/goravel/framework/contracts/binding"
+ "github.com/goravel/framework/contracts/console"
+ "github.com/goravel/framework/contracts/foundation"
+ "github.com/goravel/framework/packages"
+ "github.com/gorazana/package-skeleton/core/console/commands"
+ "github.com/gorazana/package-skeleton/internal/installation"
+ "github.com/gorazana/package-skeleton/internal/metadata"
+)
+
+// ServiceProvider is the native Goravel registration entry. It provides safe
+// configuration/publication/ownership lifecycle hooks without a business service.
+type ServiceProvider struct{}
+var _ foundation.ServiceProvider=(*ServiceProvider)(nil)
+func(*ServiceProvider)Relationship()binding.Relationship{return binding.Relationship{Dependencies:[]string{binding.Config}}}
+// Register is the extension point for the package author's domain bindings.
+func(*ServiceProvider)Register(foundation.Application){}
+func(*ServiceProvider)Boot(app foundation.Application){
+ options,err:=LoadOptions(app.MakeConfig());if err!=nil{panic(err)}
+ host,err:=installation.New(packages.Paths(),"");if err!=nil{panic(fmt.Errorf("initialize %s package resources: %w",metadata.Name,err))}
+ for tag,paths:=range host.Groups(){if metadata.CanPublish(tag){app.Publishes(metadata.Module,paths,metadata.Name+"-"+tag)}}
+ if options.CommandsEnabled {
+  app.Commands([]console.Command{
+   commands.NewPublish(options.CommandPrefix+":publish",host,app.MakeArtisan(),false),
+   commands.NewAdopt(options.CommandPrefix+":adopt",host),
+  })
+ }
+}

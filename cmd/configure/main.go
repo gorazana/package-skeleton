@@ -62,6 +62,7 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 	flags.StringVar((*string)(&options.Profile.Delivery), "delivery", "", "Install `mode`: embedded, hybrid or application-owned")
 	flags.BoolVar(&options.AllowSourceOwnership, "allow-source-ownership", false, "Let apps copy and maintain the full source")
 	flags.BoolVar(&options.WithMigrations, "with-migrations", false, "Enable example migrations; setup runs none")
+	flags.BoolVar(&options.NoExample, "no-example", false, "Create a native foundation without the sample business domain")
 	flags.BoolVar(&options.DryRun, "dry-run", false, "Preview changes without writing files")
 	flags.BoolVar(&options.InPlace, "in-place", false, "Use this folder; remove template-only files (default)")
 	flags.BoolVar(&interactive, "interactive", false, "Always open the wizard, even with complete flags")
@@ -106,6 +107,18 @@ func runWithContext(ctx context.Context, args []string, source string, stdin io.
 		if parseErr != nil {
 			fmt.Fprintln(stderr, "configure:", parseErr)
 			return 2
+		}
+	}
+	if options.NoExample {
+		if options.ComponentsSelected && len(options.Components) > 0 || options.WithMigrations {
+			fmt.Fprintln(stderr, "configure: --no-example cannot include example components or enable example migrations")
+			return 2
+		}
+		for _, group := range options.PublishGroups {
+			if group == "stubs" || group == "migrations" {
+				fmt.Fprintln(stderr, "configure: --no-example publication supports config,provider or none")
+				return 2
+			}
 		}
 	}
 	if terminalMode != "auto" && terminalMode != "rich" && terminalMode != "plain" {

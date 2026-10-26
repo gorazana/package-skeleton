@@ -1,0 +1,12 @@
+package config
+
+import "github.com/goravel/framework/facades"
+
+// Application-owned lifecycle configuration. Missing keys keep package defaults.
+func init(){
+ c:=facades.Config()
+ c.Add("skeleton",map[string]any{"commands":map[string]any{
+  "enabled":c.Env("SKELETON_COMMANDS_ENABLED",true),
+  "prefix":c.Env("SKELETON_COMMAND_PREFIX","skeleton"),
+ }})
+}

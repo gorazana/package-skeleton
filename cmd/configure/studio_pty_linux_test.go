@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -112,12 +113,30 @@ func TestRichStudioCollectsEveryAnswerThroughTheKeyboard(t *testing.T) {
 	// The terminal side stays open: Bubble Tea's input goroutine may outlive
 	// the program and still be reading it.
 	t.Cleanup(func() { controller.Close() })
-	t.Chdir(repositoryRoot(t))
+	// Keep the real keyboard and generation flow without processing the full
+	// distribution under the race detector's per-question deadline. Full
+	// manifest acceptance and terminal_smoke.py exercise the complete template.
+	source := wizardFixture(t)
+	for _, name := range []string{"internal/metadata/metadata.go", "internal/scaffold/templates/selected_README.md.tmpl"} {
+		data, err := os.ReadFile(filepath.Join(repositoryRoot(t), name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Keep the copied metadata aligned with wizardFixture's module identity.
+		data = bytes.ReplaceAll(data, []byte("github.com/gorazana/package-skeleton"), []byte("example.com/acme/skeleton"))
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(source, name)), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(source, name), data, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Chdir(source)
 
 	result := make(chan error, 1)
 	go func() {
 		options := scaffold.Options{DryRun: true, InPlace: true}
-		result <- runExperience(context.Background(), repositoryRoot(t), options, identityInput{repository: "example"}, tty, tty, terminal.Policy{Mode: terminal.Rich})
+		result <- runExperience(context.Background(), source, options, identityInput{repository: "example"}, tty, tty, terminal.Policy{Mode: terminal.Rich})
 	}()
 	enter, down := "\r", "\x1b[B"
 	for _, step := range []struct{ title, keys string }{

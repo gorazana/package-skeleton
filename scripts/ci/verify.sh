@@ -3,7 +3,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 export GOWORK=off
-export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
+# Leave Go toolchain selection to the caller and Go's configured policy.
 go_command="${GO:-go}"
 python_command="${PYTHON:-python3}"
 "$go_command" version

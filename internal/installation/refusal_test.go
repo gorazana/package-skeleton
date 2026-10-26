@@ -38,6 +38,7 @@ func TestNewRequiresApplicationPathsAndDefaultsStubDirectory(t *testing.T) {
 }
 
 func TestValidateMigrationsRequiresModernBootstrap(t *testing.T) {
+	resourceCollection(t)
 	host, _ := fixture(t, "modern")
 	if err := host.ValidateMigrations(); err != nil {
 		t.Fatalf("modern: %v", err)

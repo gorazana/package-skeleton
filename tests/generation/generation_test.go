@@ -71,10 +71,10 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 			}
 			for _, name := range []string{
 				"README.md", "LICENSE", "CHANGELOG.md", "go.mod", "go.sum", "setup/setup.go", ".gitattributes",
-				"package.go", "core/services/service.go", "core/providers/service_provider.go",
-				"config/options.go", "routes/web.go", "resources/embed.go", "resources/stubs/greeting.stub",
+				"package.go", profile.pkg + "_service_provider.go", "core/services/" + profile.pkg + "_service.go", "core/providers/" + profile.pkg + "_service_provider.go",
+				"config/options.go", "routes/web.go", "resources/embed.go", "resources/stubs/" + profile.pkg + ".stub",
 				"core/models/" + profile.pkg + "_record.go",
-				"facades/" + profile.pkg + ".go", "core/console/commands/greet.go",
+				"facades/" + profile.pkg + ".go", "core/console/commands/" + profile.pkg + "_greet.go",
 				"workbench/cmd/workbench/main.go", "workbench/ci/verify.sh", "workbench/Makefile",
 				"workbench/.air.toml", "workbench/tools/go.mod", "workbench/tools/go.sum",
 				"config/" + profile.pkg + ".go.stub", "resources/publish/provider.go.stub",
@@ -84,7 +84,7 @@ func TestGeneratedPackagesAndNativeWorkbench(t *testing.T) {
 				"workbench/app/http/controllers/" + profile.pkg + "_controller.go",
 				"workbench/app/facades/" + profile.pkg + ".go",
 				"workbench/app/models/" + profile.pkg + "_record.go",
-				"workbench/app/services/greeting_service.go",
+				"workbench/app/services/" + profile.pkg + "_service.go",
 				"workbench/app/providers/app_service_provider.go",
 				"workbench/config/" + profile.pkg + ".go",
 				"database/migrations/create_" + profile.pkg + "_records.go",
@@ -170,7 +170,7 @@ func goCommand(t *testing.T, directory string, args ...string) string {
 	cmd.Dir = directory
 	// Disposable copies have no VCS identity. Do not let Go discover an unrelated
 	// repository above the operating system's temporary directory.
-	cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local", "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -buildvcs=false"), "PATH="+filepath.Dir(goBin)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -buildvcs=false"), "PATH="+filepath.Dir(goBin)+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Logf("%s: go %s", filepath.Base(directory), strings.Join(args, " "))
 	output, err := cmd.CombinedOutput()
 	if err != nil {

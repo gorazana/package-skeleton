@@ -1,0 +1,14 @@
+package providers
+
+import (
+ "github.com/goravel/framework/contracts/foundation"
+ skeleton "github.com/gorazana/package-skeleton"
+)
+
+// SkeletonServiceProvider is application-owned native package integration.
+// Keep the embedded lifecycle hooks when adding application-specific bindings.
+type SkeletonServiceProvider struct{skeleton.ServiceProvider}
+func(p *SkeletonServiceProvider)Register(app foundation.Application){
+ p.ServiceProvider.Register(app)
+ // Register application-owned integrations here.
+}

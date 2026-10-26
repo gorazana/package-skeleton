@@ -16,7 +16,7 @@ func stagedInPlace(t *testing.T) (*inPlaceTransaction, string, map[string]treeEn
 	// Installing into a brand-new nested directory exercises directory
 	// creation during apply and its removal during rollback.
 	editInPlaceManifest(t, source, func(config map[string]any) {
-		config["entries"] = append(config["entries"].([]any), map[string]any{"source": "resources/greeting.stub", "target": "extras/nested/greeting.stub"})
+		config["entries"] = append(config["entries"].([]any), map[string]any{"source": "resources/skeleton.stub", "target": "extras/nested/skeleton.stub"})
 	})
 	before := snapshotTree(t, source)
 	root, err := os.OpenRoot(source)

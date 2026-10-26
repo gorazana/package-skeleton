@@ -55,7 +55,9 @@ These are different surfaces:
   The download step can fetch dependencies present anywhere in the selected
   graph, including tools or test libraries required by the framework itself.
   For example, Goravel 1.18 declares Mockery in its own module. The package does
-  not add the workbench's Air, Hugo, Sass tools, Gin adapter, or SQLite adapter.
+  not add the workbench's Air, Hugo, Sass tools or Gin adapter. The root
+  SQLite requirement supports isolated package tests; the adapter and its engine
+  must stay outside package/setup runtime import closures and the linked application.
 - **Compiled application:** Go compiles the imported packages and their
   dependencies. Workbench commands, Air, generator code, and package tests are
   outside that import closure. Bundled runtime resources selected by `go:embed`

@@ -10,8 +10,8 @@ import (
 	packagemodels "github.com/gorazana/package-skeleton/core/models"
 )
 
-// Real SQLite persistence runs in the workbench consumer; this fake pins the
-// action's own normalization and error contract.
+// Real SQLite persistence runs in store_sqlite_test.go and the workbench;
+// this fake pins the action's normalization and error contract.
 type query struct {
 	orm.Query
 	created []any

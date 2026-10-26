@@ -20,12 +20,20 @@ func registerOptionalPackageMigration() {
 	if !facades.Config().GetBool("workbench.migrations") {
 		return
 	}
-	schemaFacade := facades.Schema()
-	for _, migration := range schemaFacade.Migrations() {
-		if migration.Signature() == (&packagemigrations.CreateSkeletonRecords{}).Signature() {
-			// A published host migration takes precedence over the bundled example.
-			return
-		}
+	bundled, err := packagemigrations.All()
+	if err != nil {
+		panic(err)
 	}
-	schemaFacade.Register([]schema.Migration{&packagemigrations.CreateSkeletonRecords{}})
+	schemaFacade := facades.Schema()
+	registered := make(map[string]bool)
+	for _, migration := range schemaFacade.Migrations() {
+		registered[migration.Signature()] = true
+	}
+	for _, migration := range bundled {
+		if registered[migration.Signature()] {
+			continue
+		} // Published host versions win individually.
+		schemaFacade.Register([]schema.Migration{migration})
+		registered[migration.Signature()] = true
+	}
 }

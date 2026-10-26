@@ -11,6 +11,12 @@
 
 A native Goravel package with a service provider, facade, Artisan commands, configurable defaults, and publishable resources. Requires Go 1.25+; developed against Goravel 1.18.
 
+## Start building your package
+
+Your domain files use `{{PACKAGE}}`: `contracts/{{PACKAGE}}_service.go`, `core/services/{{PACKAGE}}_service.go`, and `core/providers/{{PACKAGE}}_service_provider.go`. The root `{{PACKAGE}}_service_provider.go` is the installation entry; `package.go` exposes `New`, `DefaultOptions`, and `Resolve`. Selected HTTP and database examples follow the same naming.
+
+Replace the greeting operation with your domain behavior using the existing contract, validated configuration, and provider/facade wiring. [Building your first feature](docs/EXTENDING.md#start-with-the-files-already-generated) gives the edit points and consumer setup path. Exact selections and publication policy are recorded in `package.gorazana.json`.
+
 ## Check tests and coverage
 
 ```sh

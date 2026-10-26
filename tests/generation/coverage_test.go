@@ -33,6 +33,7 @@ func TestGeneratedFrameworkReceivesCoverageTools(t *testing.T) {
 	}
 	for _, path := range []string{
 		"scripts/coverage/run.sh", "scripts/coverage/workbench.sh", "scripts/coverage/report.py", "scripts/coverage/gate.py",
+		"scripts/coverage/report_html.py", "scripts/coverage/report.css", "scripts/coverage/report.js",
 		"scripts/coverage/summary.sh", "scripts/coverage/test_coverage.py", "docs/TESTING_AND_COVERAGE.md",
 	} {
 		if _, err := os.Stat(filepath.Join(output, filepath.FromSlash(path))); err != nil {
@@ -85,7 +86,7 @@ func TestCoverageToolkitRunsInsideGeneratedPackages(t *testing.T) {
 				t.Helper()
 				cmd := exec.Command("make", target)
 				cmd.Dir = output
-				cmd.Env = append(os.Environ(), "GOWORK=off", "GOTOOLCHAIN=local")
+				cmd.Env = append(os.Environ(), "GOWORK=off")
 				out, err := cmd.CombinedOutput()
 				if err != nil {
 					t.Fatalf("make %s: %v\n%s", target, err, out)
@@ -115,6 +116,15 @@ func TestCoverageToolkitRunsInsideGeneratedPackages(t *testing.T) {
 			for _, name := range []string{"coverage.out", "index.html", "summary.txt", "report.md"} {
 				if _, err := os.Stat(filepath.Join(output, "coverage", name)); err != nil {
 					t.Errorf("missing %s: %v", name, err)
+				}
+			}
+			page, err := os.ReadFile(filepath.Join(output, "coverage", "index.html"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, text := range []string{"Statement coverage", "Source files", "Baseline &amp; gate", "not run (no baseline established)"} {
+				if !strings.Contains(string(page), text) {
+					t.Errorf("generated HTML report missing %q", text)
 				}
 			}
 			if tc.workbench != "" {

@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 from pathlib import Path
+from report_html import update_gate
 
 DEFAULT_TARGET = 95.0
 
@@ -57,8 +58,13 @@ def make_baseline(report: dict, allowed_drop: float, target: float) -> dict:
 
 
 def record(report_path: Path, report: dict, status: str) -> None:
-    """Write the gate outcome into report.json and the Markdown beside it."""
+    """Write the gate outcome into the JSON, Markdown and HTML reports."""
     report['gate'] = status
+    html_name = report.get('html_report')
+    if html_name and Path(html_name).name == html_name:
+        html_path = report_path.with_name(html_name)
+        if html_path.exists():
+            update_gate(html_path, status)
     report_path.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     markdown = report_path.with_suffix('.md')
     if markdown.exists():

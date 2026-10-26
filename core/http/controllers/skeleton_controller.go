@@ -4,7 +4,9 @@ package controllers
 
 import (
 	"errors"
+	"mime"
 	stdhttp "net/http"
+	"strings"
 
 	"github.com/goravel/framework/contracts/http"
 
@@ -14,18 +16,18 @@ import (
 	packagefacades "github.com/gorazana/package-skeleton/facades"
 )
 
-// GreetingController validates an optional name and renders it through the
+// SkeletonController validates an optional name and renders it through the
 // application's current service binding. It retains only the validation limit;
 // each request receives a separate form request and resolves its own service.
-type GreetingController struct {
+type SkeletonController struct {
 	maxNameLength int
 }
 
-// NewGreetingController uses maxNameLength for the HTTP name validation rule.
+// NewSkeletonController uses maxNameLength for the HTTP name validation rule.
 // The caller should pass the value from validated package options; this
 // constructor neither validates the limit nor supplies a default for zero.
-func NewGreetingController(maxNameLength int) *GreetingController {
-	return &GreetingController{maxNameLength: maxNameLength}
+func NewSkeletonController(maxNameLength int) *SkeletonController {
+	return &SkeletonController{maxNameLength: maxNameLength}
 }
 
 // Show returns a JSON greeting with status 200 after validating the request.
@@ -35,8 +37,36 @@ func NewGreetingController(maxNameLength int) *GreetingController {
 //
 // The application must have a valid service binding: facade resolution failures
 // panic rather than becoming an HTTP error response here.
-func (c *GreetingController) Show(ctx http.Context) http.Response {
+func (c *SkeletonController) Show(ctx http.Context) http.Response {
+	return c.respond(ctx, packagerequests.NewGreetRequest(c.maxNameLength))
+}
+
+// Create requires the canonical lowercase application/json token accepted by
+// the native adapter, allows media type parameters, and rejects
+// malformed JSON or a non-string name before the shared native validation path.
+func (c *SkeletonController) Create(ctx http.Context) http.Response {
+	input := ctx.Request()
+	contentType := input.Header("Content-Type")
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	token, _, _ := strings.Cut(contentType, ";")
+	if err != nil || mediaType != "application/json" || token != "application/json" {
+		return ctx.Response().Json(stdhttp.StatusUnsupportedMediaType, packageresponses.Error{Error: "Content-Type must be application/json."})
+	}
 	request := packagerequests.NewGreetRequest(c.maxNameLength)
+	if err := input.Bind(request); err != nil {
+		return ctx.Response().Json(stdhttp.StatusBadRequest, packageresponses.Error{Error: "The body must be valid JSON with a string name."})
+	}
+	// encoding/json accepts null for a string target. The native request's cached
+	// data retains its original type, so reject it along with other non-strings.
+	if name, exists := input.All()["name"]; exists {
+		if _, ok := name.(string); !ok {
+			return ctx.Response().Json(stdhttp.StatusBadRequest, packageresponses.Error{Error: "The JSON name must be a string."})
+		}
+	}
+	return c.respond(ctx, request)
+}
+
+func (c *SkeletonController) respond(ctx http.Context, request *packagerequests.GreetRequest) http.Response {
 	validationErrors, err := ctx.Request().ValidateRequest(request)
 	if err != nil {
 		return ctx.Response().Json(stdhttp.StatusBadRequest, packageresponses.Error{Error: err.Error()})

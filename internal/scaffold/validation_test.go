@@ -133,16 +133,16 @@ func TestManifestHeaderAndEntriesAreValidated(t *testing.T) {
 			m["entries"] = []any{map[string]any{"source": "go.mod"}}
 		}, want: "internal/metadata/metadata.go"},
 		{name: "excluded target", change: func(m map[string]any) {
-			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/greeting.stub", "target": "template.json"})
+			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/skeleton.stub", "target": "template.json"})
 		}, want: "manifest target is excluded"},
 		{name: "file under file", change: func(m map[string]any) {
-			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/greeting.stub", "target": "go.mod/x"})
+			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/skeleton.stub", "target": "go.mod/x"})
 		}, want: "conflicting generated destination"},
 		{name: "generated module", change: func(m map[string]any) {
-			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/greeting.stub", "target": "tools/go.mod"})
+			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/skeleton.stub", "target": "tools/go.mod"})
 		}, want: "generated module"},
 		{name: "package declaration", change: func(m map[string]any) {
-			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/greeting.stub", "target": "package.gorazana.json"})
+			m["entries"] = append(m["entries"].([]any), map[string]any{"source": "resources/skeleton.stub", "target": "package.gorazana.json"})
 		}, want: "package declaration"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

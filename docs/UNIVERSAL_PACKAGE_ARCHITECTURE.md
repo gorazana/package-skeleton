@@ -15,7 +15,7 @@ The plain library profile is intentionally framework-free and embedded only. The
 
 ## Directory contracts
 
-`package.go` and `service_provider.go` expose the small native integration API. Public interfaces live in `contracts/`; `config/` contains typed defaults. Implementation uses `core/services`, `core/actions`, `core/queries`, `core/models`, `core/http`, `core/providers` and `core/console` as relevant. Database examples use `database/migrations`, `seeders` and `factories`. Assets live in `resources/`, opt-in package routes in `routes/`.
+`package.go` and `skeleton_service_provider.go` expose the small native integration API. Public interfaces live in `contracts/`; `config/` contains typed defaults. Implementation uses `core/services`, `core/actions`, `core/queries`, `core/models`, `core/http`, `core/providers` and `core/console` as relevant. Database examples use `database/migrations`, `seeders` and `factories`. Assets live in `resources/`, opt-in package routes in `routes/`.
 
 The nested `workbench/` is an ordinary consuming Goravel application; it is not the package runtime. Its Go module and Air tool module are excluded from the consumer module ZIP. Package tests, documentation and native setup/publication assets remain in that ZIP.
 

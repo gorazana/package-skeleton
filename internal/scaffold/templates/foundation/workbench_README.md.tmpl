@@ -1,0 +1,5 @@
+# Native foundation workbench
+
+Run `go run -C workbench ./cmd/workbench serve` from the package root, then open `/health`. The workbench registers the package's native provider and exposes one application-owned diagnostic endpoint. It contains no sample business domain.
+
+The host owns its HTTP, logging and optional database drivers. Add development routes and integrations here as the package grows. Run `make -C workbench verify` to check this module independently; use `make coverage-workbench` from the package root for its coverage report.

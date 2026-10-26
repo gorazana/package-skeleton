@@ -6,7 +6,7 @@
 #
 # Nested modules such as workbench/ are separate scopes (scripts/coverage/
 # workbench.sh) and are never added to this percentage. Go's tooling is the
-# source of truth; report.py cross-checks its total against go tool cover.
+# source of truth; go tool cover -func provides an advisory function summary.
 #
 # Environment: COVERAGE_INTEGRATION=0 skips the integration suite (reported as
 # skipped), COVERAGE_NO_GATE=1 skips the gate, COVERAGE_REQUIRE_BASELINE=1 fails
@@ -14,7 +14,7 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.."
 export GOWORK=off
-export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
+# Preserve the caller's toolchain choice; when unset, Go uses its default policy.
 GO_BIN="${GO:-go}"
 PYTHON_BIN="${PYTHON:-python3}"
 TIMEOUT="${COVERAGE_TIMEOUT:-45m}"
@@ -76,7 +76,7 @@ fi
 "$GO_BIN" tool cover -func="$out/coverage.out" > "$out/summary.txt"
 "$GO_BIN" tool cover -html="$out/coverage.out" -o "$out/index.html"
 "$PYTHON_BIN" scripts/coverage/report.py "$out/coverage.out" "$out/report.json" "$out/report.md" \
-  --scope root --func "$out/summary.txt" --baseline .coverage-baseline.json \
+  --scope root --func "$out/summary.txt" --baseline .coverage-baseline.json --html "$out/index.html" \
   --env "module=$module" --env "commit=$commit" --env "go_version=$("$GO_BIN" env GOVERSION)" \
   --env "platform=$("$GO_BIN" env GOOS)/$("$GO_BIN" env GOARCH)" --env "measurement=$measurement" \
   --env "command=make coverage" --env "generated_at=$started" \

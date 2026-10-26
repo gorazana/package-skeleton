@@ -48,10 +48,10 @@ type Options struct {
 	// service uses the process working directory.
 	StubPath string
 	// GreetingStub selects a relative, slash-separated resource name, defaulting
-	// to "greeting.stub". A missing application file falls back to the bundled
+	// to "skeleton.stub". A missing application file falls back to the bundled
 	// resource with the same name; other read and template errors are returned.
 	GreetingStub string
-	// RoutesEnabled registers GET /<RoutePrefix>/greet during provider boot.
+	// RoutesEnabled registers GET and JSON-only POST /<RoutePrefix>/greet during provider boot.
 	// The default is false. Enabling it requires a native router and HTTP driver.
 	RoutesEnabled bool
 	// RoutePrefix is the literal path before /greet, defaulting to "skeleton".
@@ -68,10 +68,14 @@ type Options struct {
 // Greetings and commands are enabled; routes are disabled. String defaults,
 // input limits and resource paths are documented on the Options fields.
 func DefaultOptions() Options {
+	stub := ""
+	if len(metadata.Stubs) > 0 {
+		stub = metadata.Stubs[0]
+	}
 	return Options{
 		Enabled: true, Greeting: "Hello", DefaultName: "Goravel", MaxNameLength: 256,
 		CommandsEnabled: true, CommandPrefix: metadata.Name,
-		StubPath: "stubs/" + metadata.Name, GreetingStub: "greeting.stub",
+		StubPath: "stubs/" + metadata.Name, GreetingStub: stub,
 		RoutesEnabled: false, RoutePrefix: metadata.Name,
 	}
 }

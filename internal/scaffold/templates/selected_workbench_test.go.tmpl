@@ -2,6 +2,7 @@ package main_test
 
 import (
  "context"
+ "flag"
  "net/http"
  "net/http/httptest"
  "os"
@@ -22,7 +23,9 @@ import (
 func TestSelectedWorkbench(t *testing.T){
  executable,err:=os.Executable();if err!=nil{t.Fatal(err)}
  ctx,cancel:=context.WithTimeout(context.Background(),90*time.Second);defer cancel()
- root:=t.TempDir();cmd:=exec.CommandContext(ctx,executable,"-test.run=^TestSelectedWorkbenchProcess$","-test.v")
+ root:=t.TempDir();args:=[]string{"-test.run=^TestSelectedWorkbenchProcess$","-test.v"}
+ if directory:=flag.Lookup("test.gocoverdir");directory!=nil&&directory.Value.String()!=""{args=append(args,"-test.gocoverdir="+directory.Value.String())}
+ cmd:=exec.CommandContext(ctx,executable,args...)
  values:=map[string]string{"GORAZANA_SELECTED_WORKBENCH":"1","APP_ENV":"testing","APP_KEY":"12345678901234567890123456789012","APP_DEBUG":"false","DB_DATABASE":filepath.Join(root,"consumer.sqlite"),"LOG_PATH":filepath.Join(root,"consumer.log"),"WORKBENCH_MIGRATIONS":strconv.FormatBool(metadata.WithDatabase),"SKELETON_ROUTES_ENABLED":strconv.FormatBool(metadata.WithHTTP),"SKELETON_ENABLED":"true","SKELETON_GREETING":"Hello"}
  for _,entry:=range os.Environ(){name,_,_:=strings.Cut(entry,"=");if _,replace:=values[name];!replace{cmd.Env=append(cmd.Env,entry)}}
  for name,value:=range values{cmd.Env=append(cmd.Env,name+"="+value)}
@@ -41,6 +44,26 @@ func TestSelectedWorkbenchProcess(t *testing.T){
  for _,route:=range app.MakeRoute().GetRoutes(){if route.Path=="/skeleton/greet"{registered=true}}
  if registered!=metadata.WithHTTP{t.Fatalf("package HTTP registration=%v; component=%v",registered,metadata.WithHTTP)}
  if metadata.WithHTTP&&!strings.Contains(response.Body.String(),"Hello, Ada!"){t.Fatalf("HTTP component did not use the package service: %s",response.Body.String())}
+
+ if metadata.WithHTTP {
+  for _,tc:=range []struct{contentType,body,message string;status int}{
+   {contentType:"application/json",body:`{"name":" Ada "}`,message:"Hello, Ada!",status:200},
+   {contentType:"application/json; charset=utf-8",body:`{"name":"Grace"}`,message:"Hello, Grace!",status:200},
+{contentType:"Application/JSON",body:`{"name":"Zoe"}`,status:415},
+   {contentType:"application/json",body:`{"name":`,status:400},
+   {contentType:"application/json",body:`{"name":17}`,status:400},
+   {contentType:"application/json",body:`{"name":null}`,status:400},
+   {contentType:"application/json",body:`{"name":"`+strings.Repeat("x",257)+`"}`,status:422},
+   {contentType:"application/x-www-form-urlencoded",body:"name=Ada",status:415},
+   {body:`{"name":"Ada"}`,status:415},
+  }{
+   request:=httptest.NewRequest(http.MethodPost,"/skeleton/greet",strings.NewReader(tc.body))
+   if tc.contentType!=""{request.Header.Set("Content-Type",tc.contentType)}
+   response:=httptest.NewRecorder();app.MakeRoute().ServeHTTP(response,request)
+   if response.Code!=tc.status{t.Fatalf("JSON component: status=%d expected=%d body=%s",response.Code,tc.status,response.Body.String())}
+   if tc.status==200&&!strings.Contains(response.Body.String(),tc.message){t.Fatalf("JSON body was not bound: %s",response.Body.String())}
+  }
+ }
  if metadata.WithCommands{if err:=app.MakeArtisan().Run([]string{"workbench","artisan","skeleton:greet","Ada"},false);err!=nil{t.Fatal(err)}}
  if metadata.WithDatabase{
   if err:=app.MakeArtisan().Call("migrate");err!=nil{t.Fatal(err)}

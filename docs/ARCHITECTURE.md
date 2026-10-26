@@ -4,7 +4,7 @@ This template separates the reusable Goravel package from the application that c
 
 The names make ownership visible in imports: `github.com/acme/goravel-example/core/models` is reusable package code, while `github.com/acme/application/app/models` belongs to an application. `core/` groups package implementation without changing native Goravel provider registration, config paths, or published application paths. It is an organizational convention; integration is defined by the provider and contracts, not by the parent directory's name.
 
-The root `package.go` and `service_provider.go` are small public entry points. They expose the package API and the provider used by native installation; business features belong in the directories below.
+The root `package.go` and `skeleton_service_provider.go` are small public entry points. They expose the package API and the provider used by native installation; business features belong in the directories below.
 
 ## Where code belongs
 

@@ -13,10 +13,10 @@ import (
 // SkeletonController receives the application service registered by its
 // provider. The service uses the package through the application-local facade.
 type SkeletonController struct {
-	greetings *services.GreetingService
+	greetings *services.SkeletonService
 }
 
-func NewSkeletonController(greetings *services.GreetingService) *SkeletonController {
+func NewSkeletonController(greetings *services.SkeletonService) *SkeletonController {
 	return &SkeletonController{greetings: greetings}
 }
 

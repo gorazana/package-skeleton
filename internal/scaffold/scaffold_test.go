@@ -68,7 +68,7 @@ func TestGenerateProducesAnIndependentCompilablePackage(t *testing.T) {
 	for _, dir := range []string{output, filepath.Join(output, "workbench")} {
 		cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "./...")
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOPROXY=off")
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off")
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("generated module does not compile in %s: %v\n%s", dir, err, b)
 		}
@@ -298,7 +298,7 @@ func fixture(t *testing.T) string {
 		"skeleton.go":                   "package skeleton\n\nimport \"" + originalModule + "/internal/metadata\"\n\ntype SkeletonServiceProvider struct{}\nconst Environment = \"SKELETON_ENABLED\"\nconst Tag = \"skeleton-config\"\nconst UpstreamURL = \"https://github.com/goravel/package-skeleton\"\nconst PackageURL = \"https://" + originalModule + "\"\nfunc Name() string { return metadata.Name }\n",
 		"internal/metadata/metadata.go": "package metadata\n\nconst (\n Module = \"" + originalModule + "\"\n Name = \"skeleton\"\n Provider = \"SkeletonServiceProvider\"\n WithMigrations = false\n)\n",
 		"database/migrations/create_skeleton_records.go": "package migrations\n\ntype CreateSkeletonRecords struct{}\n",
-		"resources/greeting.stub":                        "Hello, {{ .Name }}!\n",
+		"resources/skeleton.stub":                        "Hello, {{ .Name }}!\n",
 		"resources/build/cache":                          "skip",
 		"resources/.git/config":                          "skip",
 		"workbench/go.mod":                               "module " + originalModule + "/workbench\n\ngo 1.25.0\n\nrequire " + originalModule + " v0.0.0\n\nreplace " + originalModule + " => ..\n",
@@ -353,7 +353,7 @@ func TestMajorVersionModuleKeepsWorkbenchRequirementValid(t *testing.T) {
 	}
 	cmd := exec.Command(filepath.Join(runtime.GOROOT(), "bin", "go"), "test", "./...")
 	cmd.Dir = filepath.Join(output, "workbench")
-	cmd.Env = append(os.Environ(), "GOTOOLCHAIN=local", "GOWORK=off", "GOPROXY=off")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "GOPROXY=off")
 	if b, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("major version workbench fails: %v\n%s", err, b)
 	}

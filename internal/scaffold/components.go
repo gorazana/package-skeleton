@@ -77,13 +77,16 @@ func setFeatureMetadata(data []byte, result Result) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	values := map[string]string{"AllowSourceOwnership": strconv.FormatBool(result.AllowSourceOwnership), "WithHTTP": strconv.FormatBool(hasComponent(result, "http")), "WithDatabase": strconv.FormatBool(hasComponent(result, "database")), "WithCommands": strconv.FormatBool(hasComponent(result, "commands")), "Family": strconv.Quote(string(result.Family)), "Delivery": strconv.Quote(string(result.Delivery))}
+	values := map[string]string{"WithExample": strconv.FormatBool(result.WithExample), "AllowSourceOwnership": strconv.FormatBool(result.AllowSourceOwnership), "WithHTTP": strconv.FormatBool(hasComponent(result, "http")), "WithDatabase": strconv.FormatBool(hasComponent(result, "database")), "WithCommands": strconv.FormatBool(hasComponent(result, "commands")), "Family": strconv.Quote(string(result.Family)), "Delivery": strconv.Quote(string(result.Delivery))}
 	ast.Inspect(file, func(node ast.Node) bool {
 		decl, ok := node.(*ast.ValueSpec)
 		if !ok || len(decl.Names) != len(decl.Values) {
 			return true
 		}
 		for i, name := range decl.Names {
+			if name.Name == "Migrations" && !hasComponent(result, "database") {
+				decl.Values[i] = &ast.CompositeLit{Type: &ast.ArrayType{Elt: ast.NewIdent("Migration")}}
+			}
 			if value, ok := values[name.Name]; ok {
 				expr, parseErr := parser.ParseExpr(value)
 				if parseErr == nil {
@@ -101,7 +104,7 @@ func setFeatureMetadata(data []byte, result Result) ([]byte, error) {
 }
 func profileExcludes(name string, result Result) bool {
 	if !hasComponent(result, "database") {
-		for _, prefix := range []string{"database/", "core/models/", "core/actions/", "core/queries/", "workbench/app/models/"} {
+		for _, prefix := range []string{"database/", "internal/testapp/", "core/models/", "core/actions/", "core/queries/", "workbench/app/models/"} {
 			if strings.HasPrefix(name, prefix) {
 				return true
 			}
@@ -110,12 +113,12 @@ func profileExcludes(name string, result Result) bool {
 	if !hasComponent(result, "http") && (strings.HasPrefix(name, "routes/") || strings.HasPrefix(name, "core/http/")) {
 		return true
 	}
-	if !hasComponent(result, "commands") && (name == "core/console/commands/greet.go" || name == "core/console/commands/greet_test.go") {
+	if !hasComponent(result, "commands") && (name == "core/console/commands/skeleton_greet.go" || name == "core/console/commands/skeleton_greet_test.go") {
 		return true
 	}
 	// Profile-specific consumer coverage replaces the all-features harness.
 	full := hasComponent(result, "database") && hasComponent(result, "http") && hasComponent(result, "commands")
-	if !full && name == "workbench/published_migration_test.go" {
+	if !full && (name == "workbench/published_migration_test.go" || name == "workbench/published_migration_copy_test.go") {
 		return true
 	}
 	// Skeleton-only maintenance workflows must never enter generated repositories.
@@ -132,7 +135,9 @@ func applyProfile(root *os.Root, config *manifest, files []file, result Result) 
 		}
 		var err error
 		switch item.source {
-		case "core/providers/service_provider.go":
+		case "go.mod", "go.sum":
+			item.data, err = profileDependencies(root, item.source, item.data, result)
+		case "core/providers/skeleton_service_provider.go":
 			item.data, err = profileProvider(item.data, result)
 		case "internal/metadata/metadata.go":
 			item.data, err = setFeatureMetadata(item.data, result)

@@ -19,14 +19,14 @@ func ownedFixture(t *testing.T) (installation.Host, string, string) {
 	write(t, filepath.Join(root, "go.mod"), "module "+hostModule+"\n\ngo 1.25.0\n\nrequire "+metadata.Module+" "+localPackageVersion()+"\n")
 	source := t.TempDir()
 	for name, text := range map[string]string{
-		"go.mod":                   "module " + metadata.Module + "\n\ngo 1.25.0\n",
-		"package.go":               "package skeleton\n",
-		"core/services/service.go": "package services\n// owned\n",
-		"LICENSE":                  "test license\n",
-		".env":                     "SECRET=do-not-copy",
-		"core/.env":                "SECRET=do-not-copy",
-		".git/config":              "credential-helper",
-		"workbench/private.go":     "package private",
+		"go.mod":                            "module " + metadata.Module + "\n\ngo 1.25.0\n",
+		"package.go":                        "package skeleton\n",
+		"core/services/skeleton_service.go": "package services\n// owned\n",
+		"LICENSE":                           "test license\n",
+		".env":                              "SECRET=do-not-copy",
+		"core/.env":                         "SECRET=do-not-copy",
+		".git/config":                       "credential-helper",
+		"workbench/private.go":              "package private",
 	} {
 		write(t, filepath.Join(source, name), text)
 	}
@@ -45,7 +45,7 @@ func TestApplicationOwnedAdoptionIsPreviewedAndPreservesEdits(t *testing.T) {
 	if err := plan.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if read(t, filepath.Join(target, "core/services/service.go")) != "package services\n// owned\n" {
+	if read(t, filepath.Join(target, "core/services/skeleton_service.go")) != "package services\n// owned\n" {
 		t.Fatal("source was not adopted")
 	}
 	for _, name := range []string{".env", ".git", "core/.env", "workbench"} {
@@ -63,7 +63,7 @@ func TestApplicationOwnedAdoptionIsPreviewedAndPreservesEdits(t *testing.T) {
 	if !strings.Contains(read(t, filepath.Join(root, "bootstrap/providers.go")), metadata.Module) {
 		t.Fatal("native provider not registered")
 	}
-	write(t, filepath.Join(target, "core/services/service.go"), "package services\n// customized\n")
+	write(t, filepath.Join(target, "core/services/skeleton_service.go"), "package services\n// customized\n")
 	again, err := host.PrepareAdoption(installation.AdoptionOptions{Source: source, Target: "modules/skeleton"})
 	if err != nil {
 		t.Fatal(err)
@@ -74,13 +74,13 @@ func TestApplicationOwnedAdoptionIsPreviewedAndPreservesEdits(t *testing.T) {
 	if err := again.Apply(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if read(t, filepath.Join(target, "core/services/service.go")) != "package services\n// customized\n" {
+	if read(t, filepath.Join(target, "core/services/skeleton_service.go")) != "package services\n// customized\n" {
 		t.Fatal("repeat adoption overwrote host source")
 	}
 	if err := host.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(target, "core/services/service.go")); err != nil {
+	if _, err := os.Stat(filepath.Join(target, "core/services/skeleton_service.go")); err != nil {
 		t.Fatal("uninstall removed host source")
 	}
 }

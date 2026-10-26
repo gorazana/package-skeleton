@@ -16,14 +16,14 @@ var _ foundation.ServiceProviderWithRelations = (*AppServiceProvider)(nil)
 
 func (*AppServiceProvider) Relationship() binding.Relationship {
 	return binding.Relationship{
-		Bindings:     []string{services.GreetingBinding},
+		Bindings:     []string{services.SkeletonBinding},
 		Dependencies: []string{packageapi.Binding},
 	}
 }
 
 func (*AppServiceProvider) Register(app foundation.Application) {
-	app.Singleton(services.GreetingBinding, func(foundation.Application) (any, error) {
-		return &services.GreetingService{}, nil
+	app.Singleton(services.SkeletonBinding, func(foundation.Application) (any, error) {
+		return &services.SkeletonService{}, nil
 	})
 }
 

@@ -9,35 +9,53 @@ import (
 	"syscall"
 	"testing"
 
+	"github.com/gorazana/package-skeleton/internal/metadata"
 	"github.com/gorazana/package-skeleton/internal/resources"
+	bundled "github.com/gorazana/package-skeleton/resources"
 )
 
-const defaultGreeting = "{{.Greeting}}, {{.Name}}!"
+const fixtureResource = "resource.stub"
 
-func TestReadBundledGreeting(t *testing.T) {
-	assertRead(t, resources.New(""), "greeting.stub", defaultGreeting)
+func bundledResource(t *testing.T) (string, string) {
+	t.Helper()
+	if len(metadata.Stubs) == 0 {
+		t.Skip("package declares no bundled resources")
+	}
+	name := metadata.Stubs[0]
+	data, err := bundled.ReadStub(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return name, string(data)
+}
+
+func TestReadBundledResource(t *testing.T) {
+	name, expected := bundledResource(t)
+	assertRead(t, resources.New(""), name, expected)
 }
 
 func TestReadPrefersPublishedFile(t *testing.T) {
 	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "greeting.stub"), "Published {{.Name}}")
+	writeFile(t, filepath.Join(dir, fixtureResource), "published-resource-marker")
 
-	assertRead(t, resources.New(dir), "greeting.stub", "Published {{.Name}}")
+	assertRead(t, resources.New(dir), fixtureResource, "published-resource-marker")
 }
 
 func TestReadFallsBackPerFile(t *testing.T) {
+	name, expected := bundledResource(t)
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "application.stub"), "Application resource")
 	loader := resources.New(dir)
 
 	assertRead(t, loader, "application.stub", "Application resource")
-	assertRead(t, loader, "greeting.stub", defaultGreeting)
+	assertRead(t, loader, name, expected)
 }
 
 func TestReadFallsBackWhenOverrideDirectoryIsMissing(t *testing.T) {
+	name, expected := bundledResource(t)
 	dir := filepath.Join(t.TempDir(), "not-published", "stubs")
 
-	assertRead(t, resources.New(dir), "greeting.stub", defaultGreeting)
+	assertRead(t, resources.New(dir), name, expected)
 }
 
 func TestReadUnknownResource(t *testing.T) {
@@ -51,9 +69,9 @@ func TestReadUnknownResource(t *testing.T) {
 
 func TestReadRejectsInvalidNames(t *testing.T) {
 	names := []string{
-		"", ".", "..", "../greeting.stub", "nested/../greeting.stub",
-		"/greeting.stub", "./greeting.stub", "nested//greeting.stub", "greeting.stub/",
-		`nested\greeting.stub`, `..\greeting.stub`, `C:\greeting.stub`, "C:/greeting.stub",
+		"", ".", "..", "../resource.stub", "nested/../resource.stub",
+		"/resource.stub", "./resource.stub", "nested//resource.stub", "resource.stub/",
+		`nested\resource.stub`, `..\resource.stub`, `C:\resource.stub`, "C:/resource.stub",
 	}
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
@@ -69,38 +87,38 @@ func TestReadRejectsSymlinkOutsideOverrideDirectory(t *testing.T) {
 	dir := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.stub")
 	writeFile(t, outside, "Outside override directory")
-	makeSymlink(t, outside, filepath.Join(dir, "greeting.stub"))
+	makeSymlink(t, outside, filepath.Join(dir, fixtureResource))
 
-	if data, err := resources.New(dir).Read("greeting.stub"); err == nil {
-		t.Fatalf("Read(greeting.stub) followed an escaping symlink or fell back: %q", data)
+	if data, err := resources.New(dir).Read(fixtureResource); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Read(resource.stub) followed an escaping symlink or fell back: %q", data)
 	}
 }
 
 func TestReadAllowsSymlinkInsideOverrideDirectory(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "custom.stub"), "Internal symlink")
-	makeSymlink(t, "custom.stub", filepath.Join(dir, "greeting.stub"))
+	makeSymlink(t, "custom.stub", filepath.Join(dir, fixtureResource))
 
-	assertRead(t, resources.New(dir), "greeting.stub", "Internal symlink")
+	assertRead(t, resources.New(dir), fixtureResource, "Internal symlink")
 }
 
 func TestReadReportsInvalidOverrideDirectory(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "not-a-directory")
 	writeFile(t, file, "Regular file")
 
-	if data, err := resources.New(file).Read("greeting.stub"); err == nil {
-		t.Fatalf("Read(greeting.stub) accepted a file as the override directory: %q", data)
+	if data, err := resources.New(file).Read(fixtureResource); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Read(resource.stub) accepted a file as the override directory: %q", data)
 	}
 }
 
 func TestReadReportsDirectoryInPlaceOfFile(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.Mkdir(filepath.Join(dir, "greeting.stub"), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, fixtureResource), 0o755); err != nil {
 		t.Fatal(err)
 	}
 
-	if data, err := resources.New(dir).Read("greeting.stub"); err == nil {
-		t.Fatalf("Read(greeting.stub) accepted a directory or fell back: %q", data)
+	if data, err := resources.New(dir).Read(fixtureResource); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("Read(resource.stub) accepted a directory or fell back: %q", data)
 	}
 }
 

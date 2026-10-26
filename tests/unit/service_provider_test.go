@@ -10,12 +10,14 @@ import (
 	"github.com/goravel/framework/contracts/console"
 	"github.com/goravel/framework/contracts/foundation"
 	"github.com/gorazana/package-skeleton/contracts"
+	"github.com/gorazana/package-skeleton/internal/testsupport"
 
 	packageapi "github.com/gorazana/package-skeleton"
 )
 
 // This is a narrow provider boundary adapter, not an application integration
-// harness. The workbench runs the actual framework in isolated processes.
+// harness. internal/testapp and the workbench boot the framework in isolated
+// processes. The concrete base resolves unregistered optional facades to nil.
 type providerApp struct {
 	foundation.Application
 	configuration config.Config
@@ -40,7 +42,7 @@ func (a *providerApp) Make(_ any) (any, error) {
 }
 
 func TestProviderResolvesHostConfiguration(t *testing.T) {
-	app := &providerApp{configuration: testConfig(t, map[string]any{"greeting": "Salut"}), base: t.TempDir()}
+	app := &providerApp{Application: testsupport.NewApplication(), configuration: testConfig(t, map[string]any{"greeting": "Salut"}), base: t.TempDir()}
 	(&packageapi.ServiceProvider{}).Register(app)
 	svc, err := packageapi.Resolve(app)
 	if err != nil {
@@ -57,7 +59,7 @@ type customService struct{}
 func (*customService) Greet(name string) (string, error) { return "Custom " + name, nil }
 
 func TestProviderAllowsApplicationFactoryReplacement(t *testing.T) {
-	app := &providerApp{base: t.TempDir()}
+	app := &providerApp{Application: testsupport.NewApplication(), base: t.TempDir()}
 	(&packageapi.ServiceProvider{Factory: func(_ foundation.Application, _ packageapi.Options) (contracts.Service, error) {
 		return &customService{}, nil
 	}}).Register(app)
@@ -72,7 +74,7 @@ func TestProviderAllowsApplicationFactoryReplacement(t *testing.T) {
 }
 
 func TestResolveReportsUnregisteredOrIncorrectService(t *testing.T) {
-	for _, app := range []*providerApp{{err: errors.New("binding absent")}, {value: "wrong type"}, {value: nil}} {
+	for _, app := range []*providerApp{{Application: testsupport.NewApplication(), err: errors.New("binding absent")}, {Application: testsupport.NewApplication(), value: "wrong type"}, {Application: testsupport.NewApplication(), value: nil}} {
 		if _, err := packageapi.Resolve(app); err == nil {
 			t.Fatal("invalid container result accepted")
 		}
@@ -81,7 +83,7 @@ func TestResolveReportsUnregisteredOrIncorrectService(t *testing.T) {
 
 func TestResolveRejectsTypedNilService(t *testing.T) {
 	var missing *customService
-	app := &providerApp{value: missing}
+	app := &providerApp{Application: testsupport.NewApplication(), value: missing}
 	if service, err := packageapi.Resolve(app); err == nil {
 		t.Fatalf("typed nil container result accepted as a service: %T", service)
 	}
@@ -109,7 +111,7 @@ func TestRootProviderForwardsRelationshipAndBoot(t *testing.T) {
 	if len(relationship.Bindings) != 1 || relationship.Bindings[0] != packageapi.Binding {
 		t.Fatalf("relationship %#v", relationship)
 	}
-	app := &bootingApp{providerApp: providerApp{configuration: testConfig(t, map[string]any{}), base: t.TempDir()}}
+	app := &bootingApp{providerApp: providerApp{Application: testsupport.NewApplication(), configuration: testConfig(t, map[string]any{}), base: t.TempDir()}}
 	provider.Boot(app)
 	if len(app.commands) == 0 {
 		t.Fatal("boot did not register the package commands")
@@ -118,5 +120,12 @@ func TestRootProviderForwardsRelationshipAndBoot(t *testing.T) {
 		if !strings.HasPrefix(group, "skeleton-") {
 			t.Fatalf("publication group %q is not package-qualified", group)
 		}
+	}
+}
+
+func TestRootProviderBoundarySupportsOptionalLogResolution(t *testing.T) {
+	app := &providerApp{Application: testsupport.NewApplication(), configuration: testConfig(t, nil), base: t.TempDir()}
+	if app.MakeLog() != nil {
+		t.Fatal("unregistered logger should resolve to nil")
 	}
 }

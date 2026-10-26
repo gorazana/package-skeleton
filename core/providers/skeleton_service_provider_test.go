@@ -18,10 +18,12 @@ import (
 	"github.com/gorazana/package-skeleton/contracts"
 	packagecontainer "github.com/gorazana/package-skeleton/internal/container"
 	"github.com/gorazana/package-skeleton/internal/metadata"
+	"github.com/gorazana/package-skeleton/internal/testsupport"
 )
 
 // bootApp records the native lifecycle calls a provider makes. The complete
-// framework boot runs in the workbench and e2e consumers.
+// framework boot runs in internal/testapp, the workbench and e2e consumers.
+// The concrete base safely resolves unregistered optional facades to nil.
 type bootApp struct {
 	foundation.Application
 	configuration contractsconfig.Config
@@ -58,7 +60,7 @@ func newApp(t *testing.T, values map[string]any) *bootApp {
 	t.Setenv("APP_KEY", "01234567890123456789012345678901")
 	c := config.NewApplication(filepath.Join(t.TempDir(), "absent.env"))
 	c.Add(metadata.Name, values)
-	return &bootApp{configuration: c, base: t.TempDir(), published: map[string]map[string]string{}}
+	return &bootApp{Application: testsupport.NewApplication(), configuration: c, base: t.TempDir(), published: map[string]map[string]string{}}
 }
 
 func TestBootRegistersEnabledPublicationGroupsAndCommands(t *testing.T) {
@@ -147,5 +149,12 @@ func TestRelationshipDeclaresTheBindingAndNativeOrdering(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("configuration dependency missing: %v", relationship.Dependencies)
+	}
+}
+
+func TestProviderBoundarySupportsOptionalLogResolution(t *testing.T) {
+	app := newApp(t, nil)
+	if app.MakeLog() != nil {
+		t.Fatal("unregistered logger should resolve to nil")
 	}
 }

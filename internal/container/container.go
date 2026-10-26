@@ -16,7 +16,7 @@ const Binding = metadata.Binding
 // Resolve obtains the application's selected implementation. It returns errors
 // rather than hiding missing registration or a binding with the wrong contract.
 func Resolve(app foundation.Application) (contracts.Service, error) {
-	if app == nil {
+	if nilValue(app) {
 		return nil, fmt.Errorf("resolve %s: application is nil", metadata.Name)
 	}
 	instance, err := app.Make(Binding)
@@ -24,14 +24,14 @@ func Resolve(app foundation.Application) (contracts.Service, error) {
 		return nil, fmt.Errorf("resolve %s: %w", metadata.Name, err)
 	}
 	service, ok := instance.(contracts.Service)
-	if !ok || nilService(service) {
+	if !ok || nilValue(service) {
 		return nil, fmt.Errorf("binding %s must implement contracts.Service and be non-nil", Binding)
 	}
 	return service, nil
 }
 
-func nilService(service contracts.Service) bool {
-	value := reflect.ValueOf(service)
+func nilValue(instance any) bool {
+	value := reflect.ValueOf(instance)
 	switch value.Kind() {
 	case reflect.Invalid:
 		return true

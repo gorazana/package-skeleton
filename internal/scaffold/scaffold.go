@@ -47,6 +47,7 @@ type Options struct {
 	Description             string
 	Author                  string
 	WithMigrations          bool
+	NoExample               bool
 	DryRun                  bool
 	InPlace                 bool
 }
@@ -67,6 +68,7 @@ type Result struct {
 	Author               string        `json:"author"`
 	Provider             string        `json:"provider"`
 	WithMigrations       bool          `json:"with_migrations"`
+	WithExample          bool          `json:"with_example"`
 	DryRun               bool          `json:"dry_run"`
 	InPlace              bool          `json:"in_place"`
 	Files                []string      `json:"files"`
@@ -134,6 +136,15 @@ func Generate(source string, options Options) (Result, error) {
 	if componentErr != nil {
 		return Result{}, componentErr
 	}
+	if options.NoExample {
+		if options.ComponentsSelected && len(options.Components) > 0 {
+			return Result{}, errors.New("--no-example cannot include example components; omit --components or use --components=none")
+		}
+		if options.WithMigrations {
+			return Result{}, errors.New("--no-example cannot enable example migrations")
+		}
+		components = []string{}
+	}
 	native, nativeErr := NativeContracts(options.Native)
 	if nativeErr != nil {
 		return Result{}, nativeErr
@@ -154,6 +165,19 @@ func Generate(source string, options Options) (Result, error) {
 	}
 	if profile.Family == FamilyLibrary {
 		published = []string{}
+	}
+	if options.NoExample {
+		kept := []string{}
+		for _, group := range published {
+			if group == "stubs" || group == "migrations" {
+				if options.PublishSelected {
+					return Result{}, fmt.Errorf("--no-example cannot publish %s; choose config,provider or none", group)
+				}
+				continue
+			}
+			kept = append(kept, group)
+		}
+		published = kept
 	}
 	selected := Result{Components: components}
 	if profile.Delivery == DeliveryEmbedded {
@@ -253,6 +277,7 @@ func Generate(source string, options Options) (Result, error) {
 		Author:               strings.TrimSpace(options.Author),
 		Provider:             providerName(options.Package),
 		WithMigrations:       options.WithMigrations,
+		WithExample:          !options.NoExample && profile.Family != FamilyLibrary,
 		DryRun:               options.DryRun,
 		InPlace:              options.InPlace,
 		Files:                []string{},
@@ -283,6 +308,12 @@ func Generate(source string, options Options) (Result, error) {
 	files, err = applyProfile(root, &config, files, result)
 	if err != nil {
 		return Result{}, err
+	}
+	if options.NoExample {
+		files, err = applyFoundation(root, &config, files, result)
+		if err != nil {
+			return Result{}, err
+		}
 	}
 	for _, f := range files {
 		result.Files = append(result.Files, f.name)

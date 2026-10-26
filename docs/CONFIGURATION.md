@@ -22,7 +22,7 @@ go run . artisan skeleton:publish --tag=config
 | `skeleton.routes.prefix` | `skeleton` | Literal route prefix such as `tools/example`, without slash edges or traversal |
 | `skeleton.routes.middleware` | `nil` | Ordered native `[]http.Middleware` instances supplied by the application |
 | `skeleton.paths.stubs` | `stubs/skeleton` | Application override directory, relative to the host base path |
-| `skeleton.resources.greeting_stub` | `greeting.stub` | Relative stub selected for greeting rendering |
+| `skeleton.resources.greeting_stub` | `skeleton.stub` | Relative stub selected for greeting rendering |
 
 The publishable source lives in `config/skeleton.go.stub`; typed defaults and validation live in `config/options.go`. The published file demonstrates environment values for each scalar setting, including command/route enablement, prefixes, input limits, and stub paths. Set values directly or use the application's ordinary `Config().Env(...)` calls. Middleware remains typed Go configuration. Defaults are intentionally small and meaningful; each real package should expose its own domain options through the same mechanism.
 
@@ -74,4 +74,4 @@ Package integration code resolves the selected implementation through `skeleton.
 
 The optional package endpoint is `GET /<routes.prefix>/greet`. It is disabled by default. The workbench explicitly enables it to demonstrate package-owned HTTP behavior alongside the application's own controller.
 
-Set `routes.enabled` to true in the consuming application and supply its normal Goravel HTTP router/driver. Add native middleware objects to `routes.middleware`; the package attaches them to its route group. Registration happens in `core/providers/service_provider.go` during Boot. Models, actions, queries, requests, responses, and their registration points are mapped in [Architecture](ARCHITECTURE.md).
+Set `routes.enabled` to true in the consuming application and supply its normal Goravel HTTP router/driver. Add native middleware objects to `routes.middleware`; the package attaches them to its route group. Registration happens in `core/providers/skeleton_service_provider.go` during Boot. Models, actions, queries, requests, responses, and their registration points are mapped in [Architecture](ARCHITECTURE.md).

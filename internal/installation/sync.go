@@ -67,8 +67,14 @@ func (h Host) transform(withMigrations, uninstall, commit bool) error {
 	if err := applyLocation(p.provider, stagePath(p.provider.source.name), false, uninstall); err != nil {
 		return fmt.Errorf("synchronize provider registration: %w", err)
 	}
-	if p.modern {
-		if err := applyLocation(p.migration, stagePath(p.migration.source.name), true, uninstall); err != nil {
+	for _, planned := range p.migrations {
+		// Earlier descriptors can add a shared import or create the native helper.
+		// Re-inspect the staged slice and aliases before modifying the next member.
+		loc, err := stagedMigration(p, planned, stagePath)
+		if err != nil {
+			return err
+		}
+		if err := applyLocation(loc, stagePath(loc.source.name), true, uninstall); err != nil {
 			return fmt.Errorf("synchronize migration registration: %w", err)
 		}
 	}
@@ -204,6 +210,25 @@ func registrationExpressions(list *ast.CompositeLit, choice registration) []stri
 	return expressions
 }
 
+func stagedMigration(p plan, planned location, stagePath func(string) string) (location, error) {
+	app, err := readSource(stagePath(p.files[0].name))
+	if err != nil {
+		return location{}, err
+	}
+	helper, err := readSource(stagePath(p.files[2].name))
+	if err != nil {
+		return location{}, err
+	}
+	app.name, helper.name = p.files[0].name, p.files[2].name
+	loc, err := modernLocation(app, helper, "Migrations")
+	if err != nil {
+		return loc, err
+	}
+	loc.choices = append([]registration(nil), planned.choices...)
+	loc.selected = planned.selected
+	return loc, resolveAliases(&loc)
+}
+
 func verifyStage(p plan, stagePath func(string) string, uninstall bool) error {
 	provider := p.provider
 	var migration location
@@ -239,7 +264,11 @@ func verifyStage(p plan, stagePath func(string) string, uninstall bool) error {
 		return err
 	}
 	if p.modern {
-		return verifyLocation(migration, p.migration, uninstall)
+		for _, planned := range p.migrations {
+			if err := verifyLocation(migration, planned, uninstall); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

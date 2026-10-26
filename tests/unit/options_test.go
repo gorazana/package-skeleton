@@ -59,7 +59,7 @@ func TestMissingConfigUsesPackageDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if opts.Greeting != "Hello" || opts.CommandPrefix != "skeleton" || opts.GreetingStub != "greeting.stub" {
+	if opts.Greeting != "Hello" || opts.CommandPrefix != "skeleton" || opts.GreetingStub != "skeleton.stub" {
 		t.Fatalf("unexpected defaults: %+v", opts)
 	}
 }
@@ -213,5 +213,18 @@ func TestOmittedHTTPComponentCannotBeEnabled(t *testing.T) {
 	options.RoutesEnabled = true
 	if err := options.Validate(); err == nil {
 		t.Fatal("omitted HTTP capability silently enabled")
+	}
+}
+
+func TestDefaultResourceFollowsMetadata(t *testing.T) {
+	previous := metadata.Stubs
+	t.Cleanup(func() { metadata.Stubs = previous })
+	metadata.Stubs = []string{"nested/policy.stub", "other.stub"}
+	if got := packageapi.DefaultOptions().GreetingStub; got != "nested/policy.stub" {
+		t.Fatalf("default resource = %q", got)
+	}
+	metadata.Stubs = nil
+	if got := packageapi.DefaultOptions().GreetingStub; got != "" {
+		t.Fatalf("empty resource collection = %q", got)
 	}
 }

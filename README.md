@@ -217,3 +217,9 @@ See [CI and releases](docs/CI_RELEASE_RUNBOOK.md) and [release conventions](docs
 - [Testing layers](docs/TESTING.md) · [Release evidence](docs/VERIFICATION.md) · [Coverage baseline](docs/COVERAGE_BASELINE.md)
 
 Gorazana is independent of the Goravel maintainers. [MIT licence](LICENSE).
+
+## Package-specific files and extension points
+
+Configuring a `settings` Go package creates `settings_service.go`, `settings_service_provider.go`, `settings_controller.go`, `settings_request.go`, and `settings_record.go` in their corresponding directories when those components are selected. Contracts, example commands, stubs, migrations, and workbench services follow the same identity. Shared files such as `package.go` and `config/options.go` retain their role names. The greeting operation remains runnable sample behavior to replace with your domain logic.
+
+Generated READMEs link directly to [the first-feature guide](docs/EXTENDING.md), which covers the existing contracts, configuration/defaults/validation, provider hooks, selected components, consumer installation, and verification.

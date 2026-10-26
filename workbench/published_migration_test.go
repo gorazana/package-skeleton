@@ -77,16 +77,23 @@ func copyWorkbenchSource(t *testing.T, source, destination string) {
 			return err
 		}
 		if entry.IsDir() {
-			if relative != "." && (strings.HasPrefix(entry.Name(), ".") || entry.Name() == "vendor" || entry.Name() == "node_modules") {
-				return filepath.SkipDir
+			if relative != "." {
+				if omitWorkbenchDirectory(entry.Name()) {
+					return filepath.SkipDir
+				}
+				// A nested module is a separate tool/application, not host source.
+				if _, err := os.Stat(filepath.Join(path, "go.mod")); err == nil {
+					return filepath.SkipDir
+				} else if !os.IsNotExist(err) {
+					return err
+				}
 			}
 			return nil
 		}
-		// Copy source and module locks only, never a developer's environment,
-		// database, logs, or published runtime stubs. Only the process helper's
-		// test file is needed; this parent publication test must not recurse.
-		isGo := strings.HasSuffix(entry.Name(), ".go") && (!strings.HasSuffix(entry.Name(), "_test.go") || relative == "workbench_test.go")
-		if !isGo && relative != "go.mod" && relative != "go.sum" {
+		// Embedded templates, styles and other resources are build inputs too.
+		// Only the process helper's test is retained, so this publication test
+		// and other parent tests cannot recursively launch copied hosts.
+		if (strings.HasSuffix(entry.Name(), "_test.go") && relative != "workbench_test.go") || omitWorkbenchFile(entry.Name()) {
 			return nil
 		}
 		if !entry.Type().IsRegular() {
@@ -105,4 +112,42 @@ func copyWorkbenchSource(t *testing.T, source, destination string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func omitWorkbenchDirectory(name string) bool {
+	if strings.HasPrefix(name, ".") {
+		return true
+	}
+	switch strings.ToLower(name) {
+	case "vendor", "node_modules", "tools", "storage", "logs", "log", "build", "bin", "tmp", "temp":
+		return true
+	}
+	return false
+}
+
+func omitWorkbenchFile(name string) bool {
+	name = strings.ToLower(name)
+	if strings.HasPrefix(name, ".") {
+		return true
+	}
+	for _, extension := range []string{".db", ".sqlite", ".sqlite3", ".log"} {
+		if strings.HasSuffix(name, extension) || strings.Contains(name, extension+"-") || strings.Contains(name, extension+".") {
+			return true
+		}
+	}
+	if strings.HasSuffix(name, ".pem") || strings.HasSuffix(name, ".key") {
+		return true
+	}
+	// Keep source and ordinary assets (including local.css), but omit private
+	// developer configuration in the common serialization formats.
+	switch filepath.Ext(name) {
+	case ".json", ".yaml", ".yml", ".toml", ".ini", ".conf", ".config", ".properties", ".xml", ".txt":
+		for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '.' || r == '-' || r == '_' }) {
+			switch part {
+			case "local", "private", "secret", "secrets", "credential", "credentials":
+				return true
+			}
+		}
+	}
+	return false
 }

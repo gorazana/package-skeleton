@@ -9,7 +9,7 @@ if [[ ! -f workbench/go.mod ]]; then
   exit 0
 fi
 export GOWORK=off
-export GOTOOLCHAIN="${GOTOOLCHAIN:-local}"
+# Preserve the caller's toolchain choice; when unset, Go uses its default policy.
 GO_BIN="${GO:-go}"
 PYTHON_BIN="${PYTHON:-python3}"
 out=coverage
@@ -23,7 +23,7 @@ echo "==> Workbench tests with coverage (-count=1)"
 "$GO_BIN" -C workbench tool cover -func=../"$out"/workbench.out > "$out/workbench-summary.txt"
 "$GO_BIN" -C workbench tool cover -html=../"$out"/workbench.out -o ../"$out"/workbench.html
 "$PYTHON_BIN" scripts/coverage/report.py "$out/workbench.out" "$out/workbench.json" "$out/workbench.md" \
-  --scope workbench --func "$out/workbench-summary.txt" --baseline .coverage-workbench-baseline.json \
+  --scope workbench --func "$out/workbench-summary.txt" --baseline .coverage-workbench-baseline.json --html "$out/workbench.html" \
   --env "module=$("$GO_BIN" -C workbench list -m)" --env "commit=$commit" --env "go_version=$("$GO_BIN" env GOVERSION)" \
   --env "platform=$("$GO_BIN" env GOOS)/$("$GO_BIN" env GOARCH)" --env "measurement=workbench" \
   --env "command=make coverage-workbench" --env "generated_at=$started" \

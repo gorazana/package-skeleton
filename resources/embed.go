@@ -6,7 +6,7 @@ import "embed"
 //go:embed stubs
 var bundled embed.FS
 
-// ReadStub returns the bytes of a bundled stub, such as "greeting.stub". The name
+// ReadStub returns the bytes of a bundled stub, such as "skeleton.stub". The name
 // is relative to the embedded stubs directory and uses slash-separated path
 // elements. Missing or invalid paths return the embedded filesystem's error.
 // The returned bytes belong to the caller and may be modified.

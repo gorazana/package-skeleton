@@ -24,7 +24,7 @@ func TestEmbeddedLibraryProducesMinimalSource(t *testing.T) {
 	if string(mod) != "module example.com/acme/library\n\ngo 1.25.0\n" {
 		t.Fatalf("unexpected library module: %s", mod)
 	}
-	for _, absent := range []string{"service_provider.go", "workbench", "database", "core", "facades"} {
+	for _, absent := range []string{"parcel_service_provider.go", "workbench", "database", "core", "facades"} {
 		if _, err := os.Stat(filepath.Join(output, absent)); !os.IsNotExist(err) {
 			t.Errorf("library unexpectedly contains %s", absent)
 		}
@@ -63,7 +63,7 @@ func TestEmbeddedLibraryIncludesCoverageToolkit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{"scripts/coverage/run.sh", "scripts/coverage/report.py", "scripts/coverage/gate.py", "scripts/coverage/test_coverage.py", "scripts/coverage/summary.sh", "docs/TESTING_AND_COVERAGE.md"} {
+	for _, path := range []string{"scripts/coverage/run.sh", "scripts/coverage/report.py", "scripts/coverage/report_html.py", "scripts/coverage/report.css", "scripts/coverage/report.js", "scripts/coverage/gate.py", "scripts/coverage/test_coverage.py", "scripts/coverage/summary.sh", "docs/TESTING_AND_COVERAGE.md"} {
 		if _, err := os.Stat(filepath.Join(output, filepath.FromSlash(path))); err != nil {
 			t.Errorf("generated Go library missing coverage asset %s: %v", path, err)
 		}

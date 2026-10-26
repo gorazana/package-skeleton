@@ -266,17 +266,20 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 			return err
 		}
 		o.Profile.Delivery = scaffold.DeliveryMode(delivery)
-		components, err := scaffold.ResolveComponents(o.Profile.Family, o.Components, o.ComponentsSelected)
-		if err != nil {
-			return err
-		}
-		components, err = p.WithHint("Suggested examples are selected. Leave empty to start without examples.").MultiSelect(ctx, "Include examples", []terminal.Option{
-			{Label: "Web route", Value: "http", Help: "Route, controller and input validation"},
-			{Label: "Database", Value: "database", Help: "Migration, model and data access"},
-			{Label: "Console command", Value: "commands", Help: "Artisan command"},
-		}, components)
-		if err != nil {
-			return err
+		components := []string{}
+		if !o.NoExample {
+			components, err = scaffold.ResolveComponents(o.Profile.Family, o.Components, o.ComponentsSelected)
+			if err != nil {
+				return err
+			}
+			components, err = p.WithHint("Suggested examples are selected. Leave empty to keep the service example only.").MultiSelect(ctx, "Include examples", []terminal.Option{
+				{Label: "Web route", Value: "http", Help: "Route, controller and input validation"},
+				{Label: "Database", Value: "database", Help: "Migration, model and data access"},
+				{Label: "Console command", Value: "commands", Help: "Artisan command"},
+			}, components)
+			if err != nil {
+				return err
+			}
 		}
 		o.ComponentsSelected = true
 		o.Components = components
@@ -301,7 +304,10 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 		} else {
 			groups := o.PublishGroups
 			if !o.PublishSelected {
-				groups = []string{"config", "provider", "stubs"}
+				groups = []string{"config", "provider"}
+				if !o.NoExample {
+					groups = append(groups, "stubs")
+				}
 				if database {
 					groups = append(groups, "migrations")
 				}
@@ -309,7 +315,9 @@ func (p *formPresenter) Collect(ctx context.Context, state *answers) error {
 			choices := []terminal.Option{
 				{Label: "Settings file", Value: "config", Help: "App-specific settings"},
 				{Label: "Service provider", Value: "provider", Help: "Custom startup behaviour (advanced)"},
-				{Label: "Text templates", Value: "stubs", Help: "Custom message templates"},
+			}
+			if !o.NoExample {
+				choices = append(choices, terminal.Option{Label: "Text templates", Value: "stubs", Help: "Custom message templates"})
 			}
 			if database {
 				choices = append(choices, terminal.Option{Label: "Database migrations", Value: "migrations", Help: "Editable table definitions; copied only"})

@@ -8,11 +8,11 @@ import (
 )
 
 func Web() {
-	instance, err := facades.App().Make(services.GreetingBinding)
+	instance, err := facades.App().Make(services.SkeletonBinding)
 	if err != nil {
 		panic(err)
 	}
-	controller := controllers.NewSkeletonController(instance.(*services.GreetingService))
+	controller := controllers.NewSkeletonController(instance.(*services.SkeletonService))
 	facades.Route().Get("/", controller.Show)
 	facades.Route().Get("/skeleton", controller.Show)
 }

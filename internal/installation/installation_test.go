@@ -56,6 +56,7 @@ func init() {
 `
 
 func TestNewAndGroupsDoNotRequireApplicationSources(t *testing.T) {
+	resourceCollection(t)
 	root := nativeRoot(t)
 	host, err := installation.New(packages.Paths(hostModule), "custom/stubs")
 	if err != nil {
@@ -66,10 +67,16 @@ func TestNewAndGroupsDoNotRequireApplicationSources(t *testing.T) {
 	}
 	groups := host.Groups()
 	want := map[string]map[string]string{
-		"config":     {"config/skeleton.go.stub": filepath.Join(root, "config", "skeleton.go")},
-		"provider":   {"resources/publish/provider.go.stub": filepath.Join(root, "app", "providers", "skeleton_service_provider.go")},
-		"stubs":      {"resources/stubs/greeting.stub": filepath.Join(root, "custom", "stubs", "greeting.stub")},
-		"migrations": {"database/migrations/create_skeleton_records.go": filepath.Join(root, "database", "migrations", "create_skeleton_records.go")},
+		"config":   {"config/skeleton.go.stub": filepath.Join(root, "config", "skeleton.go")},
+		"provider": {"resources/publish/provider.go.stub": filepath.Join(root, "app", "providers", "skeleton_service_provider.go")},
+		"stubs": {
+			"resources/stubs/message.stub":        filepath.Join(root, "custom/stubs/message.stub"),
+			"resources/stubs/nested/options.stub": filepath.Join(root, "custom/stubs/nested/options.stub"),
+		},
+		"migrations": {
+			"database/migrations/create_accounts.go":    filepath.Join(root, "database/migrations/create_accounts.go"),
+			"database/migrations/add_account_status.go": filepath.Join(root, "database/migrations/add_account_status.go"),
+		},
 	}
 	for group, paths := range want {
 		for source, target := range paths {
@@ -84,11 +91,12 @@ func TestNewAndGroupsDoNotRequireApplicationSources(t *testing.T) {
 }
 
 func TestSyncModernIsIdempotentAndPreservesCustomFiles(t *testing.T) {
+	resourceCollection(t)
 	host, root := fixture(t, "modern")
 	config := "package config\n// Keep this application customization.\n"
 	write(t, host.ConfigFile, config)
-	stub := filepath.Join(host.StubDirectory, "greeting.stub")
-	write(t, stub, "Custom greeting")
+	stub := filepath.Join(host.StubDirectory, filepath.FromSlash(host.Stubs[0]))
+	write(t, stub, "host-owned-resource-marker")
 	if err := host.Sync(false); err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +110,7 @@ func TestSyncModernIsIdempotentAndPreservesCustomFiles(t *testing.T) {
 	if first != read(t, providerFile) {
 		t.Fatal("repeated Sync changed the provider file")
 	}
-	if read(t, host.ConfigFile) != config || read(t, stub) != "Custom greeting" {
+	if read(t, host.ConfigFile) != config || read(t, stub) != "host-owned-resource-marker" {
 		t.Fatal("Sync changed published application resources")
 	}
 	if _, err := os.Stat(filepath.Join(root, "bootstrap", "migrations.go")); !errors.Is(err, fs.ErrNotExist) {
@@ -193,26 +201,27 @@ func TestSyncReusesExistingAliasAndPreservesUnrelatedReference(t *testing.T) {
 }
 
 func TestSyncMigrationOptInAndPublishedReplacement(t *testing.T) {
+	resourceCollection(t)
 	host, root := fixture(t, "modern")
 	if err := host.Sync(true); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(root, "bootstrap", "migrations.go")
-	assertCount(t, file, metadata.Module+"/database/migrations", metadata.MigrationType, 1)
-	published := "package migrations\ntype CreateSkeletonRecords struct{}\n"
-	write(t, host.MigrationFile, published)
+	assertCount(t, file, metadata.Module+"/database/migrations", fixtureMigrationType, 1)
+	published := "package migrations\ntype CreateAccounts struct{}\n"
+	write(t, host.Migrations[0].File, published)
 	for range 2 {
 		if err := host.Sync(false); err != nil {
 			t.Fatal(err)
 		}
 	}
-	assertCount(t, file, metadata.Module+"/database/migrations", metadata.MigrationType, 0)
-	assertCount(t, file, hostModule+"/database/migrations", metadata.MigrationType, 1)
+	assertCount(t, file, metadata.Module+"/database/migrations", fixtureMigrationType, 0)
+	assertCount(t, file, hostModule+"/database/migrations", fixtureMigrationType, 1)
 	if err := host.Uninstall(); err != nil {
 		t.Fatal(err)
 	}
-	assertCount(t, file, hostModule+"/database/migrations", metadata.MigrationType, 0)
-	if read(t, host.MigrationFile) != published {
+	assertCount(t, file, hostModule+"/database/migrations", fixtureMigrationType, 0)
+	if read(t, host.Migrations[0].File) != published {
 		t.Fatal("Uninstall changed the published migration")
 	}
 }
@@ -268,11 +277,12 @@ func TestSyncInlineProviderAndMissingHelper(t *testing.T) {
 }
 
 func TestSyncRejectsMalformedInputBeforeMutation(t *testing.T) {
+	resourceCollection(t)
 	cases := []struct{ name, target, source string }{
 		{"host syntax", "bootstrap/providers.go", "package bootstrap\nfunc Providers( {"},
 		{"published provider syntax", "app/providers/skeleton_service_provider.go", "package providers\ntype SkeletonServiceProvider {"},
 		{"published provider missing type", "app/providers/skeleton_service_provider.go", "package providers\ntype WrongProvider struct{}"},
-		{"published migration syntax", "database/migrations/create_skeleton_records.go", "package migrations\ntype CreateSkeletonRecords {"},
+		{"published migration syntax", "database/migrations/create_accounts.go", "package migrations\ntype CreateAccounts {"},
 		{"alias conflict", "bootstrap/providers.go", strings.Replace(modernProviders, "import (", "import (\n skeleton \"example.com/unrelated\"", 1)},
 		{"module mismatch", "go.mod", "module example.com/other\n\ngo 1.25.0\n"},
 		{"unsupported bootstrap", "bootstrap/app.go", "package bootstrap\nfunc Boot() {}"},
@@ -294,6 +304,7 @@ func TestSyncRejectsMalformedInputBeforeMutation(t *testing.T) {
 }
 
 func TestSyncRejectsLegacyMigrationBeforeMutation(t *testing.T) {
+	resourceCollection(t)
 	host, root := fixture(t, "legacy")
 	file := filepath.Join(root, "config", "app.go")
 	before := read(t, file)
@@ -341,6 +352,7 @@ func TestValidateRejectsUnsupportedNativeHelperWithoutChangingFiles(t *testing.T
 }
 
 func TestUninstallPreservesUnrelatedMigration(t *testing.T) {
+	resourceCollection(t)
 	host, root := fixture(t, "modern")
 	write(t, filepath.Join(root, "bootstrap", "app.go"), strings.Replace(modernApp, ".Start()", ".WithMigrations(Migrations).Start()", 1))
 	file := filepath.Join(root, "bootstrap", "migrations.go")
@@ -356,7 +368,7 @@ func Migrations() []schema.Migration {
 	if err := host.Sync(true); err != nil {
 		t.Fatal(err)
 	}
-	write(t, host.MigrationFile, "package migrations\ntype CreateSkeletonRecords struct{}\n")
+	write(t, host.Migrations[0].File, "package migrations\ntype CreateAccounts struct{}\n")
 	if err := host.Sync(false); err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +376,7 @@ func Migrations() []schema.Migration {
 		t.Fatal(err)
 	}
 	assertCount(t, file, hostModule+"/database/migrations", "ApplicationMigration", 1)
-	assertCount(t, file, hostModule+"/database/migrations", metadata.MigrationType, 0)
+	assertCount(t, file, hostModule+"/database/migrations", fixtureMigrationType, 0)
 }
 
 func fixture(t *testing.T, layout string) (installation.Host, string) {

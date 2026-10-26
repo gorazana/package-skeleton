@@ -1,4 +1,6 @@
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -8,8 +10,54 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from report import cross_check, parse, parse_func, render  # noqa: E402
 from gate import make_baseline, record, verify  # noqa: E402
+from report_html import render_html  # noqa: E402
 
 HERE = Path(__file__).parent
+
+
+class HTMLReportTest(unittest.TestCase):
+    def test_real_go_source_markup_navigation_and_escaping(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'go.mod').write_text('module example.org/demo\n\ngo 1.25.0\n')
+            (root / 'a.go').write_text('package demo\nfunc Run(b bool) string {\n if b { return "<script>&" }; return "missed"\n}\n')
+            (root / 'a_test.go').write_text('package demo\nimport "testing"\nfunc TestRun(t *testing.T) { if Run(true) != "<script>&" { t.Fatal("bad") } }\n')
+            for command in ([ 'go', 'test', '-coverprofile=c.out', './...'],
+                            ['go', 'tool', 'cover', '-html=c.out', '-o=go.html']):
+                result = subprocess.run(command, cwd=root, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+            summary = parse((root / 'c.out').read_text())
+            summary.update(scope='root', environment={'module': 'example.org/demo', 'commit': '<unsafe>&"'},
+                           suites={'<suite>': 'SKIPPED & excluded'}, limitations=['<not markup>'])
+            raw = (root / 'go.html').read_text()
+            page = render_html(summary, raw)
+            for want in ('Statement coverage', 'Source files', 'Packages', 'href="#file0"', 'id="file0"',
+                         'class="cov0"', 'class="cov8"', '&lt;script&gt;&amp;', '&lt;unsafe&gt;&amp;&quot;',
+                         '&lt;suite&gt;', 'SKIPPED &amp; excluded', 'No baseline established'):
+                self.assertIn(want, page)
+            self.assertNotIn('<unsafe>', page)
+            self.assertNotIn('<script src=', page)
+            self.assertNotIn('<link ', page)
+            self.assertIn('67', page)  # Go measures two of three statements.
+
+    def test_empty_source_and_invalid_source_do_not_silently_lose_files(self):
+        empty = render_html(parse('mode: set\n'), '<html><body></body></html>')
+        self.assertIn('No executable statements', empty)
+        summary = parse('mode: set\nexample.org/a.go:1.1,2.1 1 1\n')
+        with self.assertRaisesRegex(ValueError, 'source'):
+            render_html(summary, '<html><body></body></html>')
+
+    def test_gate_record_updates_html_with_escaped_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'report.json'
+            summary = parse('mode: set\n')
+            summary['html_report'] = 'index.html'
+            html = path.with_name('index.html')
+            html.write_text(render_html(summary, '<html><body></body></html>'))
+            record(path, summary, 'FAIL — <floor> & invalid')
+            page = html.read_text()
+            self.assertIn('FAIL — &lt;floor&gt; &amp; invalid', page)
+            self.assertNotIn('Gate not run', page)
 
 
 class ReportTest(unittest.TestCase):
@@ -79,12 +127,10 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(total, 66.7)
         self.assertEqual(functions[0], {'location': 'example.org/demo/a.go:3', 'function': 'Run', 'percent': 50.0})
         report = parse('mode: set\nexample.org/demo/a.go:1.1,2.1 2 1\nexample.org/demo/a.go:3.1,4.1 1 0\n')
-        cross_check(report, 66.7)
-        with self.assertRaisesRegex(ValueError, 'disagrees with go tool cover'):
-            cross_check(report, 70.0)
-        cross_check(parse('mode: set\n'), 0.0)
-        with self.assertRaises(ValueError):
-            cross_check(parse('mode: set\n'), 10.0)
+        self.assertTrue(cross_check(report, 66.7))
+        self.assertFalse(cross_check(report, 70.0))
+        self.assertTrue(cross_check(parse('mode: set\n'), 0.0))
+        self.assertFalse(cross_check(parse('mode: set\n'), 10.0))
         for bad in ('nonsense line\ntotal:\t(statements)\t1.0%\n', 'example.org/a.go:1:\tF\t1.0%\n'):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 parse_func(bad)
@@ -95,7 +141,7 @@ class ReportTest(unittest.TestCase):
                       suites={'consumer integration': 'SKIPPED; not included'}, limitations=['Nested modules are separate.'],
                       baseline={'measured_percent': 90.0, 'minimum_percent': 89.0, 'target_percent': 95.0},
                       functions_needing_attention=[{'function': 'Run', 'location': 'a.go:1', 'percent': 10.0}],
-                      go_cross_check=100.0)
+                      go_cross_check=100.0, go_cross_check_agrees=True)
         text = render(report)
         for want in ('go1.26.0', 'linux/amd64', '| consumer integration | SKIPPED; not included |', 'Nested modules are separate.',
                      'regression floor 89.00%', 'target 95.00%', 'Functions below 80%', '| `Run` |', '(agrees)', '| `example.org/demo` |'):
@@ -183,8 +229,81 @@ class ReportCommandTest(unittest.TestCase):
             (root / 'func.txt').write_text('total:\t\t\t(statements)\t50.0%\n')
             mismatch = subprocess.run([sys.executable, str(HERE / 'report.py'), str(root / 'c.out'), str(root / 'r.json'), str(root / 'r.md'),
                                        '--func', str(root / 'func.txt')], capture_output=True, text=True)
-            self.assertNotEqual(mismatch.returncode, 0)
-            self.assertIn('disagrees', mismatch.stderr)
+            self.assertEqual(mismatch.returncode, 0, mismatch.stderr)
+            self.assertIn('advisory', mismatch.stdout.lower())
+            self.assertNotIn('agrees', (root / 'r.md').read_text())
+
+    def test_package_level_function_literal_keeps_coverprofile_authoritative(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'go.mod').write_text('module example.org/policy\n\ngo 1.25.0\n')
+            (root / 'policy.go').write_text('''package policy
+type Func func(bool) int
+var Policy = Func(func(allowed bool) int {
+    if allowed { return 1 }
+    return 0
+})
+func Named() int { return 2 }
+''')
+            (root / 'policy_test.go').write_text('''package policy
+import "testing"
+func TestPolicy(t *testing.T) {
+    if Policy(true) != 1 || Policy(false) != 0 { t.Fatal("policy") }
+}
+''')
+            commands = (['go', 'test', '-coverprofile=c.out', './...'],
+                        ['go', 'tool', 'cover', '-html=c.out', '-o=index.html'])
+            for command in commands:
+                run = subprocess.run(command, cwd=root, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+            funcs = subprocess.run(['go', 'tool', 'cover', '-func=c.out'], cwd=root, capture_output=True, text=True)
+            self.assertEqual(funcs.returncode, 0, funcs.stderr)
+            (root / 'func.txt').write_text(funcs.stdout)
+            profile = parse((root / 'c.out').read_text())
+            _, func_total = parse_func(funcs.stdout)
+            self.assertEqual((profile['covered_statements'], profile['total_statements']), (3, 4))
+            self.assertEqual(func_total, 0.0)
+            run = subprocess.run([sys.executable, str(HERE / 'report.py'), str(root / 'c.out'),
+                                  str(root / 'report.json'), str(root / 'report.md'),
+                                  '--func', str(root / 'func.txt'), '--html', str(root / 'index.html')],
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            report = json.loads((root / 'report.json').read_text())
+            self.assertEqual((report['covered_statements'], report['total_statements'], report['coverage_percent']), (3, 4, 75.0))
+            self.assertFalse(report['go_cross_check_agrees'])
+            for text in ((root / 'report.md').read_text(), (root / 'index.html').read_text(), run.stdout):
+                self.assertIn('package-level function literals', text)
+                self.assertNotIn('agrees', text)
+
+
+class ToolchainEnvironmentTest(unittest.TestCase):
+    def test_coverage_scripts_preserve_explicit_and_unset_toolchain(self):
+        # Libraries always ship run.sh, but have no nested workbench scope.
+        script_names = ('run.sh',) + (('workbench.sh',) if (HERE / 'workbench.sh').exists() else ())
+        for script in script_names:
+            for toolchain in (None, '', 'local', 'go1.26.10+auto'):
+                with self.subTest(script=script, toolchain=toolchain), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    scripts = root / 'scripts' / 'coverage'
+                    scripts.mkdir(parents=True)
+                    shutil.copyfile(HERE / script, scripts / script)
+                    (root / 'workbench').mkdir()
+                    (root / 'workbench' / 'go.mod').write_text('module workbench\n')
+                    fake_go = root / 'fake-go'
+                    fake_go.write_text('#!' + sys.executable + '\nimport json, os, pathlib\n'
+                                       'values = {key: os.environ[key] for key in ("GOTOOLCHAIN", "GOWORK") if key in os.environ}\n'
+                                       'pathlib.Path(os.environ["TOOLCHAIN_LOG"]).write_text(json.dumps(values))\n'
+                                       'raise SystemExit(42)\n')
+                    fake_go.chmod(0o755)
+                    env = dict(os.environ, GO=str(fake_go), TOOLCHAIN_LOG=str(root / 'env.json'))
+                    env.pop('GOTOOLCHAIN', None)
+                    if toolchain is not None:
+                        env['GOTOOLCHAIN'] = toolchain
+                    run = subprocess.run(['bash', str(scripts / script)], env=env, capture_output=True, text=True)
+                    self.assertEqual(run.returncode, 42, run.stderr)
+                    observed = json.loads((root / 'env.json').read_text())
+                    self.assertEqual(observed.get('GOTOOLCHAIN'), toolchain)
+                    self.assertEqual(observed['GOWORK'], 'off')
 
 
 if __name__ == '__main__':

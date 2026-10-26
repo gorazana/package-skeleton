@@ -20,7 +20,7 @@
       "source": "package.gorazana.json"
     },
     {
-      "source": "service_provider.go"
+      "source": "skeleton_service_provider.go"
     },
     {
       "source": "LICENSE"
@@ -116,6 +116,12 @@
     },
     {
       "source": "internal/container"
+    },
+    {
+      "source": "internal/testapp"
+    },
+    {
+      "source": "internal/testsupport"
     },
     {
       "source": "tests/unit"

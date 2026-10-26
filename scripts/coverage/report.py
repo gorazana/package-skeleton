@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
 """Convert Go coverprofiles into reviewable evidence (JSON, Markdown, terminal).
 
-Go's own tooling remains the source of truth: block counts come from the
-coverprofile and, when --func is given, the computed total must agree with
-`go tool cover -func`. Repeated blocks produced by -coverpkg (one copy per test
+Go's coverprofile is the source of truth for statement counts. The optional
+`go tool cover -func` summary is advisory: it can omit package-level function
+literals. Repeated blocks produced by -coverpkg (one copy per test
 binary) or by merging unit and integration profiles are counted once.
 """
 import argparse
 import json
 import re
 from pathlib import Path
+from report_html import func_comparison, render_html
 
 MODES = ('set', 'count', 'atomic')
 ATTENTION_PERCENT = 80.0
@@ -106,16 +107,13 @@ def parse_func(text: str) -> tuple:
     return functions, total
 
 
-def cross_check(report: dict, go_total: float) -> None:
-    """Go prints one decimal place; our total must round to the same value."""
+def cross_check(report: dict, go_total: float) -> bool:
+    """Compare the advisory function summary at Go's one-decimal precision."""
     ours = report['coverage_percent']
     if ours is None:
-        if go_total != 0.0:
-            raise ValueError(f'go tool cover reports {go_total}% but the profile has no statements')
-        return
+        return go_total == 0.0
     exact = 100 * report['covered_statements'] / report['total_statements']
-    if abs(exact - go_total) > 0.05 + 1e-9:
-        raise ValueError(f'coverage total {exact:.3f}% disagrees with go tool cover -func ({go_total}%)')
+    return abs(exact - go_total) <= 0.05 + 1e-9
 
 
 def render(summary: dict) -> str:
@@ -149,7 +147,7 @@ def render(summary: dict) -> str:
     if summary.get('gate'):
         lines.append(f"Gate result: **{escape(summary['gate'])}**.")
     if summary.get('go_cross_check') is not None:
-        lines.append(f"Cross-check with `go tool cover -func`: {summary['go_cross_check']}% (agrees).")
+        lines.append(func_comparison(summary))
     lines += ['', '## Packages', '', '| Package | Covered | Coverage |', '| --- | ---: | ---: |']
     for cell in summary.get('packages', []):
         lines.append(f"| `{escape(cell['package'])}` | {cell['covered']} / {cell['statements']} | {fmt(cell['percent'], 'N/A')} |")
@@ -187,8 +185,9 @@ def main() -> None:
     parser.add_argument('json_output', type=Path)
     parser.add_argument('markdown_output', type=Path)
     parser.add_argument('--scope', choices=['root', 'workbench'], default='root')
-    parser.add_argument('--func', type=Path, help='go tool cover -func output to cross-check and list functions')
+    parser.add_argument('--func', type=Path, help='advisory go tool cover -func output for comparison and function listing')
     parser.add_argument('--baseline', type=Path, help='baseline file to display (the gate is enforced by gate.py)')
+    parser.add_argument('--html', type=Path, help='replace this go tool cover HTML file with the self-contained report')
     parser.add_argument('--suite', action='append', default=[], metavar='NAME=STATUS', help='record a suite status')
     parser.add_argument('--limitation', action='append', default=[], help='record a known limitation')
     parser.add_argument('--env', action='append', default=[], metavar='KEY=VALUE', help='record scope/environment facts')
@@ -201,13 +200,19 @@ def main() -> None:
     report['limitations'] = args.limitation
     if args.func:
         functions, go_total = parse_func(args.func.read_text(encoding='utf-8'))
-        cross_check(report, go_total)
+        report['go_cross_check_agrees'] = cross_check(report, go_total)
         report['go_cross_check'] = go_total
         report['functions_needing_attention'] = sorted(
             (item for item in functions if item['percent'] < ATTENTION_PERCENT),
             key=lambda item: (item['percent'], item['location']))
     if args.baseline and args.baseline.exists():
         report['baseline'] = json.loads(args.baseline.read_text(encoding='utf-8'))
+    if args.html:
+        if args.html.parent.resolve() != args.json_output.parent.resolve():
+            raise ValueError('HTML and JSON reports must share a directory for gate recording')
+        page = render_html(report, args.html.read_text(encoding='utf-8'))
+        report['html_report'] = args.html.name
+        args.html.write_text(page, encoding='utf-8')
     args.json_output.parent.mkdir(parents=True, exist_ok=True)
     args.markdown_output.parent.mkdir(parents=True, exist_ok=True)
     args.json_output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
@@ -216,6 +221,8 @@ def main() -> None:
     print(f"{args.scope.capitalize()}-module coverage: {score} "
           f"({report['covered_statements']}/{report['total_statements']} statements, {len(report['files'])} files, "
           f"{len(report['zero_coverage_files'])} with zero coverage)")
+    if report.get('go_cross_check_agrees') is False:
+        print(func_comparison(report))
 
 
 if __name__ == '__main__':

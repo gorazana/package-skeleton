@@ -40,7 +40,7 @@ Paths below are relative to `workbench/`.
 | `bootstrap/providers.go` | Register framework, driver, package, and application providers |
 | `app/providers/app_service_provider.go` | Bind the application's greeting service |
 | `app/http/controllers/skeleton_controller.go` | Receive the application service and handle HTTP input/output |
-| `app/services/greeting_service.go` | Use the package from an application service |
+| `app/services/skeleton_service.go` | Use the package from an application service |
 | `app/facades/skeleton.go` | Expose the package facade through the application's facade namespace |
 | `app/models/skeleton_record.go` | Application alias for the package-owned ORM model |
 | `routes/web.go` | Connect routes to the controller |
@@ -50,7 +50,7 @@ Paths below are relative to `workbench/`.
 | `.air.toml`, `tools/` | Reload settings and isolated, pinned development-tool dependencies |
 | `ci/verify.sh`, `Makefile`, `*_test.go` | Application verification and development tasks |
 
-A request follows the route, controller, `GreetingService`, application facade, and package facade into Goravel's container. To use the package elsewhere in this application:
+A request follows the route, controller, `SkeletonService`, application facade, and package facade into Goravel's container. To use the package elsewhere in this application:
 
 ```go
 import "github.com/gorazana/package-skeleton/workbench/app/facades"
@@ -73,7 +73,7 @@ go run . artisan skeleton:greet Ada
 go run . artisan skeleton:publish --tag=stubs
 ```
 
-Edit `stubs/skeleton/greeting.stub` to change the message. The published stub takes precedence on the next request; absent files fall back to the package's embedded defaults. The workbench already has a package config file, so config publication preserves it unless `--force` is requested. [Publishing](../docs/PUBLISHING.md) covers config, provider, and migration publication.
+Edit `stubs/skeleton/skeleton.stub` to change the message. The published stub takes precedence on the next request; absent files fall back to the package's embedded defaults. The workbench already has a package config file, so config publication preserves it unless `--force` is requested. [Publishing](../docs/PUBLISHING.md) covers config, provider, and migration publication.
 
 ## Use the model and migration
 

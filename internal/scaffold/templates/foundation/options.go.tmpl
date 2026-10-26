@@ -1,0 +1,30 @@
+// Package config owns typed configuration for the package's native lifecycle.
+package config
+
+import (
+ "fmt"
+ "regexp"
+ contractsconfig "github.com/goravel/framework/contracts/config"
+ "github.com/gorazana/package-skeleton/internal/metadata"
+)
+
+// Options controls publication and ownership commands. Add domain options here
+// when the package acquires its first real behavior. Start from DefaultOptions.
+type Options struct {
+ CommandsEnabled bool
+ CommandPrefix string
+}
+func DefaultOptions() Options { return Options{CommandsEnabled:true,CommandPrefix:metadata.Name} }
+func LoadOptions(c contractsconfig.Config)(Options,error){
+ options:=DefaultOptions()
+ if c!=nil {
+  options.CommandsEnabled=c.GetBool(metadata.Name+".commands.enabled",options.CommandsEnabled)
+  options.CommandPrefix=c.GetString(metadata.Name+".commands.prefix",options.CommandPrefix)
+ }
+ return options,options.Validate()
+}
+var commandPrefix=regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
+func(o Options)Validate()error{
+ if !commandPrefix.MatchString(o.CommandPrefix){return fmt.Errorf("%s.commands.prefix must start with a lowercase letter and contain only lowercase letters, digits, hyphens or underscores",metadata.Name)}
+ return nil
+}

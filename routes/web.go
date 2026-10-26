@@ -15,7 +15,8 @@ import (
 	"github.com/gorazana/package-skeleton/internal/metadata"
 )
 
-// Register adds GET /<RoutePrefix>/greet under the name "skeleton.greet". The
+// Register adds GET and JSON-only POST /<RoutePrefix>/greet. Their names are
+// "skeleton.greet" and "skeleton.greet.json". The
 // package enablement middleware runs before the supplied RouteMiddleware;
 // authentication and authorization remain the host application's responsibility.
 // The provider calls Register during Boot after dependencies are available.
@@ -35,12 +36,13 @@ func Register(router contractsroute.Router, options packageconfig.Options) error
 		return fmt.Errorf("%s.routes.enabled requires the Goravel Route provider and a configured HTTP driver", metadata.Name)
 	}
 
-	controller := packagecontrollers.NewGreetingController(options.MaxNameLength)
+	controller := packagecontrollers.NewSkeletonController(options.MaxNameLength)
 	middleware := make([]http.Middleware, 0, 1+len(options.RouteMiddleware))
 	middleware = append(middleware, packagemiddleware.NewEnsureEnabled(options.Enabled))
 	middleware = append(middleware, options.RouteMiddleware...)
 	router.Prefix(options.RoutePrefix).Middleware(middleware...).Group(func(group contractsroute.Router) {
 		group.Get("/greet", controller.Show).Name(metadata.Name + ".greet")
+		group.Post("/greet", controller.Create).Name(metadata.Name + ".greet.json")
 	})
 	return nil
 }

@@ -1,0 +1,19 @@
+// Package skeleton provides the native lifecycle foundation for a Goravel extension.
+// Register ServiceProvider in the host application and add domain APIs as needed.
+package skeleton
+
+import (
+ contractsconfig "github.com/goravel/framework/contracts/config"
+ packageconfig "github.com/gorazana/package-skeleton/config"
+ "github.com/gorazana/package-skeleton/internal/metadata"
+)
+
+// Binding reserves a package-qualified identity for application integrations.
+// The foundation provider does not register a business service under this key.
+const Binding = metadata.Binding
+
+// Options contains validated configuration for package lifecycle commands.
+type Options = packageconfig.Options
+
+func DefaultOptions() Options { return packageconfig.DefaultOptions() }
+func LoadOptions(configuration contractsconfig.Config) (Options,error) { return packageconfig.LoadOptions(configuration) }

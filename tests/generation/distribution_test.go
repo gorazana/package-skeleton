@@ -233,9 +233,9 @@ func assertDistributionArchive(t *testing.T, contents []byte, version module.Ver
 		}
 	}
 	for _, name := range []string{
-		"go.mod", "go.sum", "LICENSE", "package.go", "service_provider.go", "setup/setup.go",
-		"core/providers/service_provider.go", "config/parcel.go.stub", "resources/publish/provider.go.stub",
-		"resources/stubs/greeting.stub", "internal/installation/installation.go",
+		"go.mod", "go.sum", "LICENSE", "package.go", "parcel_service_provider.go", "setup/setup.go",
+		"core/providers/parcel_service_provider.go", "config/parcel.go.stub", "resources/publish/provider.go.stub",
+		"resources/stubs/parcel.stub", "internal/installation/installation.go",
 		"README.md", "docs/TESTING.md", "tests/unit/distribution_test.go",
 	} {
 		if !files[name] {
@@ -250,13 +250,20 @@ func assertDistributionArchive(t *testing.T, contents []byte, version module.Ver
 
 func assertNoDistributionTools(t *testing.T, surface, modulePath string, paths []string) {
 	t.Helper()
+	excludedPaths := []string{
+		modulePath + "/workbench", modulePath + "/cmd", modulePath + "/internal/scaffold",
+		modulePath + "/internal/testapp", modulePath + "/internal/testsupport",
+		"github.com/air-verse/air", "github.com/gohugoio/hugo",
+		"github.com/bep/godartsass/v2", "github.com/bep/golibsass",
+		"github.com/goravel/gin",
+	}
+	// The root test harness requires SQLite in the selected module graph. Its
+	// driver must still stay outside consumer imports and linked applications.
+	if surface != "consumer module graph" {
+		excludedPaths = append(excludedPaths, "github.com/goravel/sqlite", "github.com/ncruces/go-sqlite3", "github.com/tetratelabs/wazero")
+	}
 	for _, candidate := range paths {
-		for _, excluded := range []string{
-			modulePath + "/workbench", modulePath + "/cmd", modulePath + "/internal/scaffold",
-			"github.com/air-verse/air", "github.com/gohugoio/hugo",
-			"github.com/bep/godartsass/v2", "github.com/bep/golibsass",
-			"github.com/goravel/gin", "github.com/goravel/sqlite",
-		} {
+		for _, excluded := range excludedPaths {
 			if candidate == excluded || strings.HasPrefix(candidate, excluded+"/") {
 				t.Errorf("%s contains development dependency %s", surface, candidate)
 			}

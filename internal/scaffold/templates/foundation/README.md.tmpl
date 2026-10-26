@@ -1,0 +1,46 @@
+# {{REPOSITORY}}
+
+{{DESCRIPTION}}
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+[![Go: 1.25+](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![Goravel: 1.18](https://img.shields.io/badge/Goravel-1.18-6366F1?style=flat-square)](go.mod)
+[![CI: workflows included](https://img.shields.io/badge/CI-workflows%20included-64748B?style=flat-square)](.github/workflows/ci.yml)
+
+Module: `{{MODULE}}` · Go package: `{{PACKAGE}}` · Maintainer: {{AUTHOR}}
+
+**Family:** {{FAMILY}} · **Delivery:** {{DELIVERY}} · **Example domain:** omitted.
+
+This package was generated with `--no-example`. Its native foundation includes typed configuration, provider registration, safe installation/uninstallation, publication and source ownership, a development workbench, CI, releases and coverage tooling.
+
+## Add your domain
+
+Start with `package.go`, `{{PACKAGE}}_service_provider.go` and `config/options.go`. The public API contains `Options`, `DefaultOptions`, `LoadOptions` and the native `ServiceProvider`. `Binding` reserves the package's integration identity; no business service is registered. Add the contracts and operations your domain needs, then register them through the provider. There is no generated service, facade, model, request, business command, package route, stub or migration.
+
+The typed options configure only lifecycle commands: `CommandsEnabled` and `CommandPrefix`. Missing configuration retains defaults; explicit false disables the lifecycle commands. Invalid prefixes fail validation. Hybrid publication exposes only the author-selected `config` and `provider` groups. Embedded delivery publishes no application files. Source ownership follows `package.gorazana.json`.
+
+## Develop and verify
+
+```sh
+go mod download
+make test-fast
+make test
+make integration
+make -C workbench verify
+make verify
+make coverage-all
+```
+
+`foundation_test.go` checks validated configuration and provider boundaries. The integration suite installs a real consuming application, publishes enabled resources, checks application-owned overrides and uninstalls. The native workbench exposes only an application-owned `GET /health` endpoint; start it with `go run -C workbench ./cmd/workbench serve`.
+
+Coverage opens at `coverage/index.html`, with workbench coverage measured separately. Establish this package's own baseline after writing behavior tests; generated packages inherit no percentage.
+
+## Install
+
+```sh
+go run . artisan package:install {{MODULE}}@main
+```
+
+Use a version tag for deployed applications. Native installation registers `skeleton.ServiceProvider`; the application owns framework drivers and infrastructure. Lifecycle commands are `skeleton:publish` and `skeleton:adopt`. Preview publication with `skeleton:publish --dry-run --json`, or use `--interactive` for author-enabled groups. Application edits are preserved by default.
+
+See [configuration](docs/CONFIGURATION.md), [publishing](docs/PUBLISHING.md), [building your domain](docs/EXTENDING.md), and [testing and coverage](docs/TESTING_AND_COVERAGE.md).

@@ -28,9 +28,9 @@ func TestGeneratedPackageUsesCoreImplementationAndApplicationPaths(t *testing.T)
 		t.Fatal(err)
 	}
 	for _, name := range []string{
-		"core/services/service.go", "core/providers/service_provider.go", "core/models/parcel_record.go",
-		"core/actions/create_record.go", "core/queries/find_record.go", "core/http/controllers/greeting_controller.go",
-		"core/console/commands/greet.go", "workbench/app/providers/app_service_provider.go",
+		"core/services/parcel_service.go", "core/providers/parcel_service_provider.go", "core/models/parcel_record.go",
+		"core/actions/create_parcel_record.go", "core/queries/find_parcel_record.go", "core/http/controllers/parcel_controller.go",
+		"core/console/commands/parcel_greet.go", "workbench/app/providers/app_service_provider.go",
 		"workbench/app/models/parcel_record.go", "workbench/app/facades/parcel.go",
 	} {
 		read(t, output, name)
@@ -38,7 +38,7 @@ func TestGeneratedPackageUsesCoreImplementationAndApplicationPaths(t *testing.T)
 	if _, err := os.Lstat(filepath.Join(output, "app")); !os.IsNotExist(err) {
 		t.Fatalf("package app tree remains: %v", err)
 	}
-	for _, name := range []string{"package.go", "service_provider.go", "workbench/app/models/parcel_record.go"} {
+	for _, name := range []string{"package.go", "parcel_service_provider.go", "workbench/app/models/parcel_record.go"} {
 		content := read(t, output, name)
 		if strings.Contains(content, "example.com/acme/parcel/app/") || !strings.Contains(content, "example.com/acme/parcel/core/") {
 			t.Fatalf("%s has wrong package import: %s", name, content)

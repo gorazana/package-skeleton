@@ -109,7 +109,7 @@ func TestStudioCreatesAnEmbeddedLibraryCopyAfterConfirmation(t *testing.T) {
 	if err != nil || !strings.HasPrefix(string(module), "module github.com/acme/ledger\n") {
 		t.Fatalf("library module: %q %v", module, err)
 	}
-	if _, err := os.Stat(filepath.Join(output, "service_provider.go")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(output, "skeleton_service_provider.go")); !os.IsNotExist(err) {
 		t.Fatal("embedded library received a Goravel provider")
 	}
 }

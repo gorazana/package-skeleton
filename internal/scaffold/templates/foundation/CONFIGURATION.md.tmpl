@@ -1,0 +1,12 @@
+# Configuration
+
+The clean foundation exposes `Options`, `DefaultOptions` and `LoadOptions` from the root package. Add typed domain settings in `config/options.go` as your package grows.
+
+| Option | Default | Native key |
+| --- | --- | --- |
+| `CommandsEnabled` | `true` | `{{PACKAGE}}.commands.enabled` |
+| `CommandPrefix` | `{{PACKAGE}}` | `{{PACKAGE}}.commands.prefix` |
+
+These settings control only the publication and source-ownership lifecycle commands. `LoadOptions(nil)` returns validated defaults. Missing native configuration keys retain defaults, explicit false is preserved, and invalid command prefixes return an error. A prefix starts with a lowercase letter and contains only lowercase letters, digits, underscores and hyphens. Provider boot validates configuration before registering integrations.
+
+The author-selected `config` publication group copies `config/{{PACKAGE}}.go.stub` to the host's native config directory. The `provider` group copies an application-owned provider that embeds the package provider. Embedded delivery exposes no publication groups. Rebuild the host after editing Go configuration or provider files.

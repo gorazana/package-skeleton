@@ -23,7 +23,7 @@ var helpGroups = []struct {
 }{
 	{"Start here", []string{"owner", "name", "output", "in-place", "dry-run", "yes"}},
 	{"Package details", []string{"description", "author", "package", "module"}},
-	{"Starter code", []string{"family", "delivery", "components", "native", "publish", "with-migrations", "allow-source-ownership"}},
+	{"Starter code", []string{"family", "delivery", "no-example", "components", "native", "publish", "with-migrations", "allow-source-ownership"}},
 	{"Terminal", []string{"ui", "accessible", "no-color", "interactive"}},
 }
 

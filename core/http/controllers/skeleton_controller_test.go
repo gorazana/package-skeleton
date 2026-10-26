@@ -32,10 +32,24 @@ func (c *fakeContext) Response() http.ContextResponse { return c.response }
 
 type fakeRequest struct {
 	http.ContextRequest
-	name     string
-	fields   validation.Errors
-	err      error
-	received http.FormRequest
+	name        string
+	fields      validation.Errors
+	err         error
+	received    http.FormRequest
+	contentType string
+	bindErr     error
+	binds       int
+	data        map[string]any
+}
+
+func (r *fakeRequest) Header(string, ...string) string { return r.contentType }
+func (r *fakeRequest) All() map[string]any             { return r.data }
+func (r *fakeRequest) Bind(value any) error {
+	r.binds++
+	if request, ok := value.(*packagerequests.GreetRequest); ok {
+		request.Name = r.name
+	}
+	return r.bindErr
 }
 
 func (r *fakeRequest) ValidateRequest(request http.FormRequest) (validation.Errors, error) {
@@ -87,7 +101,7 @@ func application(t *testing.T, binding any) {
 
 func show(name string, fields validation.Errors, err error) (*fakeContext, http.Response) {
 	ctx := &fakeContext{request: &fakeRequest{name: name, fields: fields, err: err}, response: &fakeResponse{}}
-	return ctx, NewGreetingController(12).Show(ctx)
+	return ctx, NewSkeletonController(12).Show(ctx)
 }
 
 func TestShowReturnsTheResolvedServiceGreeting(t *testing.T) {
@@ -144,7 +158,7 @@ func TestShowMapsFailuresToDistinctStatuses(t *testing.T) {
 func TestShowResolvesTheBindingForEachRequest(t *testing.T) {
 	first := &service{}
 	application(t, first)
-	controller := NewGreetingController(12)
+	controller := NewSkeletonController(12)
 	controller.Show(&fakeContext{request: &fakeRequest{name: "a"}, response: &fakeResponse{}})
 	second := &service{}
 	foundation.App.Instance(metadata.Binding, second)
@@ -152,5 +166,62 @@ func TestShowResolvesTheBindingForEachRequest(t *testing.T) {
 	controller.Show(&fakeContext{request: &fakeRequest{name: "b"}, response: &fakeResponse{}})
 	if len(first.names) != 1 || len(second.names) != 1 {
 		t.Fatalf("controller cached a service: first=%v second=%v", first.names, second.names)
+	}
+}
+
+func TestCreateAcceptsOnlyJSONAndUsesSharedValidation(t *testing.T) {
+	for _, tc := range []struct {
+		name, contentType string
+		bindErr           error
+		fields            validation.Errors
+		status            int
+	}{
+		{name: "JSON", contentType: "application/json", status: 200},
+		{name: "JSON charset", contentType: "application/json; charset=utf-8", status: 200},
+		{name: "noncanonical JSON token", contentType: "Application/JSON", status: 415},
+		{name: "missing content type", status: 415},
+		{name: "form", contentType: "application/x-www-form-urlencoded", status: 415},
+		{name: "broken media type", contentType: "application/json; broken", status: 415},
+		{name: "malformed JSON", contentType: "application/json", bindErr: errors.New("malformed body"), status: 400},
+		{name: "invalid fields", contentType: "application/json", fields: fieldErrors{}, status: 422},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := &service{}
+			application(t, svc)
+			request := &fakeRequest{name: "Ada", contentType: tc.contentType, bindErr: tc.bindErr, fields: tc.fields}
+			ctx := &fakeContext{request: request, response: &fakeResponse{}}
+			NewSkeletonController(12).Create(ctx)
+			if ctx.response.status != tc.status {
+				t.Fatalf("status=%d body=%#v", ctx.response.status, ctx.response.body)
+			}
+			if tc.status == 415 && request.binds != 0 {
+				t.Fatal("unsupported media type was bound")
+			}
+			if (tc.status == 415 || tc.bindErr != nil) && request.received != nil {
+				t.Fatal("malformed request reached field validation")
+			}
+			if tc.status != 200 && len(svc.names) > 0 {
+				t.Fatal("invalid JSON reached service")
+			}
+			if tc.status == 200 {
+				if body, ok := ctx.response.body.(packageresponses.Greeting); !ok || body.Message != "Hi Ada" {
+					t.Fatalf("body=%#v", ctx.response.body)
+				}
+				if request.received == nil || request.binds != 1 {
+					t.Fatal("JSON did not use binding and native form validation")
+				}
+			}
+		})
+	}
+}
+
+func TestCreateRejectsNullNameBeforeSharedValidation(t *testing.T) {
+	svc := &service{}
+	application(t, svc)
+	request := &fakeRequest{contentType: "application/json", data: map[string]any{"name": nil}}
+	ctx := &fakeContext{request: request, response: &fakeResponse{}}
+	NewSkeletonController(12).Create(ctx)
+	if ctx.response.status != 400 || request.received != nil || len(svc.names) > 0 {
+		t.Fatalf("null name accepted: status=%d", ctx.response.status)
 	}
 }

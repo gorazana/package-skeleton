@@ -1,0 +1,64 @@
+package skeleton_test
+
+import (
+ "path/filepath"
+ "sort"
+ "strings"
+ "testing"
+
+ frameworkconfig "github.com/goravel/framework/config"
+ contractsconfig "github.com/goravel/framework/contracts/config"
+ "github.com/goravel/framework/contracts/console"
+ "github.com/goravel/framework/contracts/foundation"
+ packageapi "github.com/gorazana/package-skeleton"
+ "github.com/gorazana/package-skeleton/internal/metadata"
+ "github.com/gorazana/package-skeleton/internal/testsupport"
+)
+
+type lifecycleApp struct {
+ foundation.Application
+ configuration contractsconfig.Config
+ groups []string
+ commands []console.Command
+}
+func(a *lifecycleApp)MakeConfig()contractsconfig.Config{return a.configuration}
+func(a *lifecycleApp)Publishes(_ string,_ map[string]string,groups ...string){a.groups=append(a.groups,groups...)}
+func(a *lifecycleApp)Commands(commands []console.Command){a.commands=append(a.commands,commands...)}
+func(a *lifecycleApp)MakeArtisan()console.Artisan{return nil}
+func(a *lifecycleApp)Singleton(any,func(foundation.Application)(any,error)){panic("foundation registered a business singleton")}
+
+func TestFoundationOptionsRespectExplicitValuesAndValidate(t *testing.T){
+ defaults:=packageapi.DefaultOptions()
+ if err:=defaults.Validate();err!=nil{t.Fatal(err)}
+ loaded,err:=packageapi.LoadOptions(nil);if err!=nil||loaded!=defaults{t.Fatalf("defaults: %+v %v",loaded,err)}
+ c:=frameworkconfig.NewApplication(filepath.Join(t.TempDir(),"absent.env"))
+ c.Add(metadata.Name,map[string]any{"commands":map[string]any{"enabled":false,"prefix":"custom"}})
+ loaded,err=packageapi.LoadOptions(c)
+ if err!=nil||loaded.CommandsEnabled||loaded.CommandPrefix!="custom"{t.Fatalf("explicit configuration: %+v %v",loaded,err)}
+ for _,prefix:=range []string{"","Bad Prefix","../unsafe"}{
+  invalid:=defaults;invalid.CommandPrefix=prefix
+  if err:=invalid.Validate();err==nil{t.Errorf("invalid prefix accepted: %q",prefix)}
+ }
+}
+
+func TestFoundationProviderRegistersOnlyLifecycleIntegrations(t *testing.T){
+ provider:=&packageapi.ServiceProvider{}
+ if len(provider.Relationship().Bindings)!=0{t.Fatal("foundation declares business bindings")}
+ app:=&lifecycleApp{Application:testsupport.NewApplication()}
+ provider.Register(app)
+ provider.Boot(app)
+ sort.Strings(app.groups)
+ expected:=[]string{}
+ for _,group:=range []string{"config","provider"}{if metadata.CanPublish(group){expected=append(expected,metadata.Name+"-"+group)}}
+ if strings.Join(app.groups,",")!=strings.Join(expected,","){t.Fatalf("publication groups: %v",app.groups)}
+ signatures:=[]string{};for _,command:=range app.commands{signatures=append(signatures,command.Signature())};sort.Strings(signatures)
+ if strings.Join(signatures,",")!=metadata.Name+":adopt,"+metadata.Name+":publish"{t.Fatalf("lifecycle commands: %v",signatures)}
+}
+
+func TestFoundationProviderHonorsDisabledLifecycleCommands(t *testing.T){
+ c:=frameworkconfig.NewApplication(filepath.Join(t.TempDir(),"absent.env"))
+ c.Add(metadata.Name,map[string]any{"commands":map[string]any{"enabled":false}})
+ app:=&lifecycleApp{Application:testsupport.NewApplication(),configuration:c}
+ (&packageapi.ServiceProvider{}).Boot(app)
+ if len(app.commands)!=0{t.Fatalf("disabled commands registered: %d",len(app.commands))}
+}

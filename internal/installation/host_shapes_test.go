@@ -14,6 +14,7 @@ import (
 // Each application shape below is one native setup cannot safely rewrite. The
 // installer must explain it and leave every bootstrap file byte-for-byte intact.
 func TestSyncRefusesUnsupportedHostShapesWithoutMutation(t *testing.T) {
+	resourceCollection(t)
 	quoted := strconv.Quote(metadata.Module)
 	cases := []struct {
 		name   string
@@ -28,7 +29,7 @@ func TestSyncRefusesUnsupportedHostShapesWithoutMutation(t *testing.T) {
 		{"config syntax", "modern", map[string]string{"config/" + metadata.Name + ".go": "package config\nfunc ("}, "parse"},
 		{"legacy config syntax", "modern", map[string]string{"config/app.go": "package config\nfunc ("}, "parse"},
 		{"published provider package", "modern", map[string]string{"app/providers/" + metadata.Name + "_service_provider.go": "package wrong\ntype " + metadata.Provider + " struct{}\n"}, "must declare package providers"},
-		{"published migration type", "modern", map[string]string{"database/migrations/" + metadata.MigrationFile: "package migrations\ntype Other struct{}\n"}, "must declare the exported Go type"},
+		{"published migration type", "modern", map[string]string{"database/migrations/" + fixtureMigrationFile: "package migrations\ntype Other struct{}\n"}, "must declare the exported Go type"},
 		{"legacy without providers", "legacy", map[string]string{"config/app.go": "package config\nimport \"github.com/goravel/framework/facades\"\nfunc init() { facades.Config().Add(\"app\", map[string]any{\"name\": \"x\"}) }\n"}, "providers slice"},
 		{"no bootstrap at all", "legacy", map[string]string{"config/app.go": ""}, ""},
 		{"two WithProviders", "modern", map[string]string{"bootstrap/app.go": strings.Replace(modernApp, ".WithProviders(Providers)", ".WithProviders(Providers).WithProviders(Providers)", 1)}, "expected one native WithProviders"},
@@ -140,17 +141,18 @@ func TestLegacyUninstallRemovesTheImportOnlyWhenUnused(t *testing.T) {
 }
 
 func TestMigrationRegistrationIsRemovedOnUninstall(t *testing.T) {
+	resourceCollection(t)
 	host, root := fixture(t, "modern")
 	if err := host.Sync(true); err != nil {
 		t.Fatal(err)
 	}
 	migrations := filepath.Join(root, "bootstrap", "migrations.go")
-	assertCount(t, migrations, metadata.Module+"/database/migrations", metadata.MigrationType, 1)
+	assertCount(t, migrations, metadata.Module+"/database/migrations", fixtureMigrationType, 1)
 	// Opting out later unregisters the example without touching the provider.
 	if err := host.Sync(false); err != nil {
 		t.Fatal(err)
 	}
-	assertCount(t, migrations, metadata.Module+"/database/migrations", metadata.MigrationType, 0)
+	assertCount(t, migrations, metadata.Module+"/database/migrations", fixtureMigrationType, 0)
 	assertCount(t, filepath.Join(root, "bootstrap", "providers.go"), metadata.Module, "ServiceProvider", 1)
 }
 

@@ -39,7 +39,7 @@ func TestWorkbench(t *testing.T) {
 	for _, scenario := range []string{
 		"http_defaults", "http_override", "container_artisan", "application_service", "facade_overrides",
 		"package_routes", "package_routes_default", "package_routes_disabled", "package_routes_prefix",
-		"package_routes_middleware", "package_routes_validation", "package_routes_disabled_service",
+		"package_routes_middleware", "package_routes_validation", "package_routes_json", "package_routes_disabled_service",
 		"migrations_disabled", "migrations_enabled",
 	} {
 		t.Run(scenario, func(t *testing.T) {
@@ -169,7 +169,7 @@ func TestWorkbenchProcess(t *testing.T) {
 				"middleware": []contractshttp.Middleware{requireWorkbenchAccess{}},
 			},
 		})
-	case "package_routes_validation":
+	case "package_routes_validation", "package_routes_json":
 		frameworkfacades.Config().Add("skeleton", map[string]any{
 			"max_name_length": 3,
 			"default_name":    "Ada",
@@ -196,11 +196,11 @@ func TestWorkbenchProcess(t *testing.T) {
 
 	switch scenario {
 	case "application_service":
-		instance, err := app.Make(services.GreetingBinding)
+		instance, err := app.Make(services.SkeletonBinding)
 		if err != nil {
 			t.Fatalf("resolve the application service registered by AppServiceProvider: %v", err)
 		}
-		service, ok := instance.(*services.GreetingService)
+		service, ok := instance.(*services.SkeletonService)
 		if !ok {
 			t.Fatalf("application greeting binding = %T, want a greeting service", instance)
 		}
@@ -218,11 +218,11 @@ func TestWorkbenchProcess(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertFacadeBinding(t, app, original)
-		instance, err := app.Make(services.GreetingBinding)
+		instance, err := app.Make(services.SkeletonBinding)
 		if err != nil {
 			t.Fatal(err)
 		}
-		greetings := instance.(*services.GreetingService)
+		greetings := instance.(*services.SkeletonService)
 		assertHTTPGreeting(t, app, "/skeleton?name=Ada", "Hello, Ada!")
 		assertHTTPGreeting(t, app, "/skeleton/greet?name=Ada", "Hello, Ada!")
 
@@ -297,6 +297,53 @@ func TestWorkbenchProcess(t *testing.T) {
 			if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || body.Error == "" || len(body.Fields["name"]) == 0 {
 				t.Fatalf("expected native field validation errors: body=%s, error=%v", recorder.Body.String(), err)
 			}
+		}
+
+	case "package_routes_json":
+		for _, tc := range []struct {
+			name, contentType, body, message string
+			status                           int
+		}{
+			{name: "JSON body trimmed before validation", contentType: "application/json", body: `{"name":" ééé "}`, message: "Hello, ééé!", status: 200},
+			{name: "JSON charset", contentType: "application/json; charset=utf-8", body: `{"name":"Ada"}`, message: "Hello, Ada!", status: 200},
+			{name: "noncanonical JSON token", contentType: "Application/JSON", body: `{"name":"Zoe"}`, status: 415},
+			{name: "optional name", contentType: "application/json", body: `{}`, message: "Hello, Ada!", status: 200},
+			{name: "malformed JSON", contentType: "application/json", body: `{"name":`, status: 400},
+			{name: "numeric name", contentType: "application/json", body: `{"name":42}`, status: 400},
+			{name: "null name", contentType: "application/json", body: `{"name":null}`, status: 400},
+			{name: "array name", contentType: "application/json", body: `{"name":["Ada"]}`, status: 400},
+			{name: "over configured maximum", contentType: "application/json", body: `{"name":"éééé"}`, status: 422},
+			{name: "form", contentType: "application/x-www-form-urlencoded", body: "name=Ada", status: 415},
+			{name: "missing content type", body: `{"name":"Ada"}`, status: 415},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				request := httptest.NewRequest(http.MethodPost, "/skeleton/greet", strings.NewReader(tc.body))
+				if tc.contentType != "" {
+					request.Header.Set("Content-Type", tc.contentType)
+				}
+				recorder := httptest.NewRecorder()
+				app.MakeRoute().ServeHTTP(recorder, request)
+				if recorder.Code != tc.status {
+					t.Fatalf("POST JSON status=%d want=%d body=%s", recorder.Code, tc.status, recorder.Body.String())
+				}
+				var body struct {
+					Message string                       `json:"message"`
+					Error   string                       `json:"error"`
+					Fields  map[string]map[string]string `json:"fields"`
+				}
+				if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+					t.Fatal(err)
+				}
+				if tc.status == 200 && body.Message != tc.message {
+					t.Fatalf("JSON body was not bound: %s", recorder.Body.String())
+				}
+				if tc.status != 200 && body.Error == "" {
+					t.Fatalf("missing JSON error: %s", recorder.Body.String())
+				}
+				if tc.status == 422 && len(body.Fields["name"]) == 0 {
+					t.Fatalf("missing native field errors: %s", recorder.Body.String())
+				}
+			})
 		}
 	case "package_routes_disabled_service":
 		recorder := assertHTTPStatus(t, app, "/skeleton/greet?name=Ada", http.StatusServiceUnavailable)

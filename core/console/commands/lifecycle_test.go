@@ -117,8 +117,10 @@ func publishableTag(t *testing.T) (string, func(installation.Host) string) {
 	switch {
 	case metadata.PublishConfig:
 		return "config", func(h installation.Host) string { return h.ConfigFile }
-	case metadata.PublishStubs:
-		return "stubs", func(h installation.Host) string { return filepath.Join(h.StubDirectory, "greeting.stub") }
+	case metadata.PublishStubs && len(metadata.Stubs) > 0:
+		return "stubs", func(h installation.Host) string {
+			return filepath.Join(h.StubDirectory, filepath.FromSlash(metadata.Stubs[0]))
+		}
 	case metadata.PublishProvider:
 		return "provider", func(h installation.Host) string { return h.ProviderFile }
 	}

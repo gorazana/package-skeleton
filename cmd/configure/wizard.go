@@ -214,11 +214,13 @@ func (d dialogue) askOptions(state *answers) error {
 		}
 		options.Profile.Delivery = scaffold.DeliveryMode(strings.ToLower(strings.TrimSpace(delivery)))
 	}
-	value, err := d.askMigrations(options.WithMigrations)
-	if err != nil {
-		return err
+	if !options.NoExample {
+		value, err := d.askMigrations(options.WithMigrations)
+		if err != nil {
+			return err
+		}
+		options.WithMigrations = value
 	}
-	options.WithMigrations = value
 	return nil
 }
 
@@ -257,7 +259,11 @@ func (d dialogue) summary(result scaffold.Result) error {
 		migrations = "enabled by default; runs with app migrations (setup runs none)"
 	}
 	facade := scaffold.FacadeName(result.Package)
-	if _, err := fmt.Fprintf(d.output, "\n%s\n  Module: %s\n  Go package: %s\n  Provider: %s.ServiceProvider\n  Facade: facades.%s()\n  Folder: %s\n  Mode: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Family: %s\n  Delivery: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), result.Module, result.Package, result.Package, facade, result.Output, mode, result.Description, result.Author, migrations, result.Family, result.Delivery, len(result.Files)); err != nil {
+	api := "  Facade: facades." + facade + "()\n"
+	if !result.WithExample {
+		api = "  Example domain: omitted; native foundation only\n"
+	}
+	if _, err := fmt.Fprintf(d.output, "\n%s\n  Module: %s\n  Go package: %s\n  Provider: %s.ServiceProvider\n%s  Folder: %s\n  Mode: %s\n  Description: %s\n  Author: %s\n  Migrations: %s\n  Family: %s\n  Delivery: %s\n  Files to write: %d\n", emphasize("Package summary (validated)", "1;36", d.colors), result.Module, result.Package, result.Package, api, result.Output, mode, result.Description, result.Author, migrations, result.Family, result.Delivery, len(result.Files)); err != nil {
 		return err
 	}
 	if result.InPlace {

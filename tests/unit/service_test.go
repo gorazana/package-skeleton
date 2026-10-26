@@ -37,7 +37,7 @@ func TestServiceAcceptsLegacyKeyedOptionsWithoutRoutes(t *testing.T) {
 	options := packageapi.Options{
 		Enabled: true, Greeting: "Legacy", DefaultName: "Goravel", MaxNameLength: 256,
 		CommandsEnabled: true, CommandPrefix: "skeleton",
-		StubPath: "", GreetingStub: "greeting.stub",
+		StubPath: "", GreetingStub: "skeleton.stub",
 	}
 	service, err := packageapi.New(options)
 	if err != nil {
@@ -52,7 +52,7 @@ func TestServiceAcceptsLegacyKeyedOptionsWithoutRoutes(t *testing.T) {
 func TestServicePrefersPublishedStubAndReportsMalformedOverride(t *testing.T) {
 	opts := packageapi.DefaultOptions()
 	opts.StubPath = t.TempDir()
-	file := filepath.Join(opts.StubPath, "greeting.stub")
+	file := filepath.Join(opts.StubPath, "skeleton.stub")
 	if err := os.WriteFile(file, []byte("Welcome {{.Name}}"), 0600); err != nil {
 		t.Fatal(err)
 	}

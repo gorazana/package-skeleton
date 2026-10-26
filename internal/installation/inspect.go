@@ -48,10 +48,10 @@ func (r registration) expression() string { return "&" + r.alias + "." + r.typeN
 func (r registration) importSpec() string { return r.alias + " " + r.path }
 
 type plan struct {
-	modern    bool
-	provider  location
-	migration location
-	files     []source
+	modern     bool
+	provider   location
+	migrations []location
+	files      []source
 }
 
 func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
@@ -59,7 +59,14 @@ func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
 	if h.root == "" || h.Module == "" {
 		return p, fmt.Errorf("cannot determine the consuming application; run package:install from its source root")
 	}
-	for _, name := range []string{h.ConfigFile, h.ProviderFile, h.MigrationFile, h.StubDirectory, h.bootstrap, h.legacy, filepath.Join(h.root, "go.mod")} {
+	if err := h.validateResources(); err != nil {
+		return p, err
+	}
+	paths := []string{h.ConfigFile, h.ProviderFile, h.StubDirectory, h.bootstrap, h.legacy, filepath.Join(h.root, "go.mod")}
+	for _, migration := range h.Migrations {
+		paths = append(paths, migration.File)
+	}
+	for _, name := range paths {
 		if err := h.checkPath(name); err != nil {
 			return p, err
 		}
@@ -99,10 +106,16 @@ func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
 	if err != nil {
 		return p, err
 	}
-	publishedMigration, err := publishedType(h.MigrationFile, "migrations", metadata.MigrationType)
-	if err != nil {
-		return p, err
+	publishedMigrations := make([]bool, len(h.Migrations))
+	anyPublished := false
+	for i, migration := range h.Migrations {
+		publishedMigrations[i], err = publishedType(migration.File, "migrations", migration.Type)
+		if err != nil {
+			return p, err
+		}
+		anyPublished = anyPublished || publishedMigrations[i]
 	}
+	var migrationLocation location
 
 	p.modern = hasSetup(app.file)
 	if p.modern {
@@ -113,7 +126,7 @@ func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
 		if err != nil {
 			return p, err
 		}
-		p.migration, err = modernLocation(app, migrations, "Migrations")
+		migrationLocation, err = modernLocation(app, migrations, "Migrations")
 		if err != nil {
 			return p, err
 		}
@@ -128,7 +141,7 @@ func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
 		}
 		p.provider = location{source: legacy, legacy: true, list: list}
 		p.files = []source{legacy}
-		if !uninstall && (withMigrations || publishedMigration) {
+		if !uninstall && (withMigrations && len(h.Migrations) > 0 || anyPublished) {
 			return p, fmt.Errorf("migration registration requires modern Goravel foundation.Setup() bootstrap wiring")
 		}
 	}
@@ -151,19 +164,23 @@ func (h Host) inspect(withMigrations, uninstall bool) (plan, error) {
 		return p, err
 	}
 	if p.modern {
-		p.migration.choices = []registration{
-			{path: metadata.Module + "/database/migrations", alias: metadata.Name + "migrations", typeName: metadata.MigrationType},
-			{path: h.migrationImport, alias: metadata.Name + "migrations", typeName: metadata.MigrationType},
-		}
-		p.migration.selected = -1
-		if withMigrations {
-			p.migration.selected = 0
-		}
-		if publishedMigration {
-			p.migration.selected = 1
-		}
-		if err := resolveAliases(&p.migration); err != nil {
-			return p, err
+		for i, migration := range h.Migrations {
+			loc := migrationLocation
+			loc.choices = []registration{
+				{path: metadata.Module + "/database/migrations", alias: metadata.Name + "migrations", typeName: migration.Type},
+				{path: h.migrationImport, alias: metadata.Name + "hostmigrations", typeName: migration.Type},
+			}
+			loc.selected = -1
+			if withMigrations {
+				loc.selected = 0
+			}
+			if publishedMigrations[i] {
+				loc.selected = 1
+			}
+			if err := resolveAliases(&loc); err != nil {
+				return p, err
+			}
+			p.migrations = append(p.migrations, loc)
 		}
 	}
 	return p, nil
@@ -426,9 +443,18 @@ func resolveAliases(loc *location) error {
 			}
 			r.alias, r.present = existing, true
 		}
-		if other, ok := aliases[r.alias]; ok && other != r.path && !managed[other] {
-			return fmt.Errorf("%s: import alias %s is already used by %s; choose a distinct alias before installing", loc.source.name, r.alias, other)
+		if other, ok := aliases[r.alias]; ok && other != r.path {
+			if !managed[other] {
+				return fmt.Errorf("%s: import alias %s is already used by %s; choose a distinct alias before installing", loc.source.name, r.alias, other)
+			}
+			// Multiple declared migrations can retain both bundled and published
+			// imports. Preserve existing aliases and allocate a distinct new one.
+			preferred := r.alias
+			for suffix := 2; aliases[r.alias] != "" && aliases[r.alias] != r.path; suffix++ {
+				r.alias = preferred + strconv.Itoa(suffix)
+			}
 		}
+		aliases[r.alias] = r.path
 		shadowed := false
 		ast.Inspect(loc.source.file, func(node ast.Node) bool {
 			if ident, ok := node.(*ast.Ident); ok && ident.Name == r.alias && ident.Obj != nil && ident.Obj.Kind != ast.Pkg {

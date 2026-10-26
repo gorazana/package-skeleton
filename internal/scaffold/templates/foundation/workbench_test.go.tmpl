@@ -1,0 +1,47 @@
+package main_test
+
+import (
+ "context"
+ "encoding/json"
+ "flag"
+ "net/http"
+ "net/http/httptest"
+ "os"
+ "os/exec"
+ "path/filepath"
+ "strings"
+ "testing"
+ "time"
+
+ packageapi "github.com/gorazana/package-skeleton"
+ "github.com/gorazana/package-skeleton/internal/metadata"
+ "github.com/gorazana/package-skeleton/workbench/bootstrap"
+)
+
+func TestFoundationWorkbench(t *testing.T){
+ executable,err:=os.Executable();if err!=nil{t.Fatal(err)}
+ ctx,cancel:=context.WithTimeout(context.Background(),90*time.Second);defer cancel()
+ command:=exec.CommandContext(ctx,executable,"-test.run=^TestFoundationWorkbenchProcess$","-test.v")
+ if directory:=flag.Lookup("test.gocoverdir");directory!=nil&&directory.Value.String()!=""{command.Args=append(command.Args,"-test.gocoverdir="+directory.Value.String())}
+ root:=t.TempDir()
+ values:=map[string]string{"GORAZANA_FOUNDATION_WORKBENCH":"1","APP_ENV":"testing","APP_KEY":"12345678901234567890123456789012","APP_DEBUG":"false","DB_DATABASE":filepath.Join(root,"native.sqlite"),"LOG_PATH":filepath.Join(root,"native.log"),"WORKBENCH_MIGRATIONS":"false"}
+ for _,entry:=range os.Environ(){key,_,_:=strings.Cut(entry,"=");if _,override:=values[key];!override{command.Env=append(command.Env,entry)}}
+ for key,value:=range values{command.Env=append(command.Env,key+"="+value)}
+ if output,err:=command.CombinedOutput();err!=nil{t.Fatalf("native foundation workbench: %v\n%s",err,output)}
+}
+
+func TestFoundationWorkbenchProcess(t *testing.T){
+ if os.Getenv("GORAZANA_FOUNDATION_WORKBENCH")!="1"{t.Skip("launched by isolated native consumer")}
+ app:=bootstrap.Boot();defer app.Shutdown()
+ options,err:=packageapi.LoadOptions(app.MakeConfig());if err!=nil||options.CommandPrefix!=metadata.Name{t.Fatalf("native package configuration: %+v %v",options,err)}
+ response:=httptest.NewRecorder();app.MakeRoute().ServeHTTP(response,httptest.NewRequest(http.MethodGet,"/health",nil))
+ var health struct{Status string `json:"status"`}
+ if err:=json.Unmarshal(response.Body.Bytes(),&health);err!=nil||response.Code!=http.StatusOK||health.Status!="ok"{t.Fatalf("health endpoint: %d %s (%v)",response.Code,response.Body.String(),err)}
+ if routes:=app.MakeRoute().GetRoutes();len(routes)!=1{t.Fatalf("foundation should expose only its health route: %v",routes)}
+ group:="";for _,candidate:=range []string{"config","provider"}{if metadata.CanPublish(candidate){group=candidate;break}}
+ if group!=""{
+  if err:=app.MakeArtisan().Run([]string{"workbench","artisan",metadata.Name+":publish","--tag="+group,"--dry-run","--json"},false);err!=nil{t.Fatal(err)}
+ }else{
+  if err:=app.MakeArtisan().Run([]string{"workbench","artisan",metadata.Name+":publish","--tag=config","--dry-run","--json"},false);err==nil{t.Fatal("disabled publication was accepted")}
+ }
+}
