@@ -7,10 +7,10 @@ Create Goravel packages and standalone Go libraries with a guided terminal wizar
 [![Goravel: 1.18](https://img.shields.io/badge/Goravel-1.18-6366F1?style=flat-square)](go.mod)
 [![CI: workflows included](https://img.shields.io/badge/CI-workflows%20included-64748B?style=flat-square)](.github/workflows/ci.yml)
 
-[![Package baseline: 92.24%](https://img.shields.io/badge/Package%20baseline-92.24%25-2EA44F?style=flat-square)](docs/COVERAGE_BASELINE.md)
-[![Workbench baseline: 86.02%](https://img.shields.io/badge/Workbench%20baseline-86.02%25-97CA00?style=flat-square)](docs/COVERAGE_BASELINE.md)
+[![Package coverage: 92.22%](https://img.shields.io/badge/Package%20coverage-92.22%25-2EA44F?style=flat-square)](docs/COVERAGE_BASELINE.md#latest-measurement)
+[![Workbench coverage: 85.75%](https://img.shields.io/badge/Workbench%20coverage-85.75%25-97CA00?style=flat-square)](docs/COVERAGE_BASELINE.md#latest-measurement)
 
-Coverage badges show the recorded baseline, not a fresh measurement of this checkout.
+Coverage badges show the measurements recorded on 26 October 2026. The linked report documents the test runs and unchanged regression floors.
 
 Choose your starting code, then develop with tests, coverage tooling and GitHub workflows. Goravel packages also include a development workbench.
 
@@ -84,15 +84,26 @@ Without those variables the test is skipped, and the output says PostgreSQL was 
 Coverage shows which lines of your code the tests actually ran.
 
 ```sh
-make coverage       # the package itself: about 30 seconds in a new package, 12 minutes on the skeleton
+make coverage       # the package itself; the skeleton also tests generated packages
 make coverage-all   # the package and the workbench, measured separately
 ```
+
+**Latest measured coverage — 26 October 2026:**
+
+| Scope | Covered / total statements | Coverage | Regression floor |
+| --- | ---: | ---: | ---: |
+| Root package | 3,973 / 4,308 | **92.22%** | 91.24% |
+| Workbench | 325 / 379 | **85.75%** | 85.02% |
+
+Setup coverage is **80.65%** and container coverage is **100%**. Both module gates pass; the 95% target remains unmet. The initial combined root run reached its 45-minute limit; corrected and unfinished suites passed isolated reruns before their counters were merged with consumer integration and terminal coverage. This was not one passing `make coverage-all` invocation. See the [measurement details](docs/COVERAGE_BASELINE.md#latest-measurement).
+
+For a slow skeleton checkout, allow more time with `COVERAGE_TIMEOUT=90m make coverage-all`.
 
 **Read the result in your terminal.** The last lines look like this:
 
 ```text
-Root-module coverage: 92.24% (3516/3812 statements, 45 files, 0 with zero coverage)
-PASS: coverage gate passed: 92.24% >= required 91.24% (2.76 points below the 95% target)
+Root-module coverage: 92.22% (3973/4308 statements, 53 files, 0 with zero coverage)
+PASS: coverage gate passed: 92.22% >= required 91.24% (2.78 points below the 95% target)
 ```
 
 The gate line can say three things:
@@ -110,7 +121,7 @@ The gate line can say three things:
 | `coverage/index.html` | See your code line by line in a browser. **Red lines never ran**, green lines did. Start here. |
 | `coverage/report.md` | Read a summary: totals, coverage per package, files with zero coverage, functions below 80%, and which test suites were included |
 | `coverage/report.json` | Feed the same data to tools |
-| `coverage/summary.txt` | See Go's own per-function list (`go tool cover -func`) |
+| `coverage/summary.txt` | See Go's advisory per-function list (`go tool cover -func`) |
 | `coverage/workbench.html`, `workbench.md` | Check the workbench's own coverage (from `make coverage-all`) |
 
 **Set up the regression gate** in a new package (do it once, then whenever coverage improves):

@@ -27,7 +27,11 @@ func (c *publishContext) Instance() *cli.Command {
 	return &cli.Command{Reader: strings.NewReader(""), Writer: &c.output}
 }
 func TestPublishRejectsConflictingModesBeforeHostAccess(t *testing.T) {
-	for _, flags := range []map[string]bool{{"interactive": true, "json": true}, {"interactive": true, "yes": true}, {"force": true, "update": true}, {"recover": true, "dry-run": true}} {
+	for _, flags := range []map[string]bool{
+		{"interactive": true, "json": true},
+		{"interactive": true, "yes": true},
+		{"force": true, "update": true},
+		{"recover": true, "dry-run": true}} {
 		c := &publishContext{base: context.Background(), flags: flags}
 		if err := NewPublish("demo:publish", installation.Host{}, nil, false).Handle(c); err == nil {
 			t.Fatalf("accepted invalid flags %v", flags)

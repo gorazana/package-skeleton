@@ -1,41 +1,64 @@
-# Coverage baseline (skeleton only)
+# Coverage measurements and baselines (skeleton only)
 
-**Measured:** 24 October 2026 on commit `409759e`, Linux amd64, Go 1.26.0, with `make coverage-all`. That runs `-coverpkg=./... -covermode=atomic -count=1` and cross-checks every total against `go tool cover -func`. This file, the baselines and `docs/development/` are removed from generated packages: each package records its own baseline.
+## Latest measurement
+
+**Recorded:** 26 October 2026, Linux amd64, Go 1.26.0, during verification of [a149d3b](https://github.com/gorazana/package-skeleton/commit/a149d3b7a49c75a1972f7c2945fd20e264e12766). Measurements use atomic Go coverprofiles with `-coverpkg=./... -count=1`. The coverprofile is authoritative; `go tool cover -func` is advisory because it can omit package-level function literals.
 
 | Go module | Measurement | Covered / total | Coverage | Regression floor | Target |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Root skeleton | unit + consumer integration + real PTY sessions | 3,516 / 3,812 | **92.24%** | 91.24% | 95% |
-| Nested Goravel workbench | workbench tests, including re-executed scenario processes | 320 / 372 | **86.02%** | 85.02% | 95% |
+| Root skeleton | unit + consumer integration + real PTY sessions | 3,973 / 4,308 | **92.22%** | 91.24% | 95% |
+| Nested Goravel workbench | workbench tests, including re-executed scenario processes | 325 / 379 | **85.75%** | 85.02% | 95% |
 
-Starting point on the same toolchain: root 70.15% (2,585 / 3,685; 10 files with zero coverage) and workbench 75.00% (279 / 372; 10 files with zero coverage). Root now has **no** file with zero coverage. The workbench has one, `workbench/main.go`, a two-statement entry point.
+**Both existing gates pass. The 95% target is not yet reached.** Root has no file with zero coverage; workbench has one.
 
-The 95% target is **not yet reached**. The remaining root statements are listed in [the implementation ledger](development/COVERAGE_IMPLEMENTATION_LEDGER.md#remaining-gaps-why-and-what-would-close-them). Nearly all are checks after real system calls (rename, write, sync, mkdir) that run only when the kernel itself refuses, plus entry points and a branch that exists only in application-owned generated packages. They were left uncovered rather than inflated.
+The initial combined root command hit its 45-minute deadline in the last framework delivery cases. Its buffered output also exposed library-toolkit and database-free installer-fixture regressions, which were corrected. Both generated coverage toolkits and the unfinished framework cases passed separate reruns. Their atomic counters were merged with the initial counters, followed by successful consumer integration, real terminal sessions and the root gate. The complete workbench coverage command passed separately. This is not a claim of one passing `make coverage-all` or `make verify` invocation.
+
+Local reports are `coverage/index.html`, `coverage/report.md` and `coverage/report.json`; the workbench equivalents are `coverage/workbench.html`, `coverage/workbench.md` and `coverage/workbench.json`. They record scope, environment, suites and gates.
 
 ## By package (root module)
 
 | Package | Covered / total | Coverage |
 | --- | ---: | ---: |
-| `cmd/configure` | 579 / 615 | 94.15% |
+| `(root)` | 7 / 7 | 100.00% |
+| `cmd/configure` | 723 / 777 | 93.05% |
+| `config` | 43 / 44 | 97.73% |
+| `core/actions` | 10 / 10 | 100.00% |
 | `core/console/commands` | 153 / 162 | 94.44% |
-| `core/http/*`, `core/actions`, `core/queries`, `core/models`, `database/migrations`, `routes`, `facades`, `internal/resources`, `internal/metadata` | all statements | 100% |
-| `core/providers` | 24 / 26 | 92.31% |
+| `core/http/controllers` | 27 / 27 | 100.00% |
+| `core/http/middleware` | 6 / 6 | 100.00% |
+| `core/http/requests` | 9 / 9 | 100.00% |
+| `core/models` | 1 / 1 | 100.00% |
+| `core/providers` | 23 / 26 | 88.46% |
+| `core/queries` | 7 / 7 | 100.00% |
 | `core/services` | 17 / 20 | 85.00% |
-| `internal/container` | 11 / 14 | 78.57% |
-| `internal/installation` | 875 / 971 | 90.11% |
+| `database/migrations` | 17 / 17 | 100.00% |
+| `facades` | 4 / 4 | 100.00% |
+| `internal/container` | 14 / 14 | 100.00% |
+| `internal/installation` | 952 / 1,055 | 90.24% |
+| `internal/metadata` | 6 / 6 | 100.00% |
 | `internal/ownership` | 385 / 420 | 91.67% |
-| `internal/scaffold` | 1,000 / 1,098 | 91.07% |
-| `internal/terminal` | 303 / 306 | 99.02% |
-| `setup` | 21 / 31 | 67.74% |
+| `internal/resources` | 16 / 16 | 100.00% |
+| `internal/scaffold` | 1,152 / 1,267 | 90.92% |
+| `internal/terminal` | 319 / 321 | 99.38% |
+| `internal/testapp` | 33 / 37 | 89.19% |
+| `internal/testsupport` | 1 / 1 | 100.00% |
+| `resources` | 1 / 1 | 100.00% |
+| `routes` | 22 / 22 | 100.00% |
+| `setup` | 25 / 31 | 80.65% |
 
-The complete reports from that run are in [`development/evidence/`](development/evidence/).
+## Recorded regression baselines
 
-## What this does not certify
+The committed baseline files retain the 24 October measurements: root **92.24%** with a **91.24%** floor, and workbench **86.02%** with an **85.02%** floor. These baseline values and floors were not lowered to match the latest results. Historical reports remain in [`development/evidence/`](development/evidence/).
 
-It does not certify Windows or macOS execution (they cross-compile here, and the CI matrix runs them), MySQL or SQL Server, permission-denied behaviour (the measurement ran as root), or a security review. PostgreSQL 16.15 was verified locally with `TestWorkbenchPostgreSQL`, and CI runs it against `postgres:16`.
+This document, the baseline files and `docs/development/` are removed from generated packages. Each package measures and records its own baseline.
+
+## Scope and limits
+
+The scopes are separate Go modules; workbench coverage is never added to the root percentage. These measurements do not establish Windows/macOS execution, other database drivers or a security review. See the local reports for the included suites and limitations, and the historical evidence for earlier platform/database checks.
 
 ## Reproduce
 
 ```sh
-make coverage-all     # writes coverage/*.html, *.md, *.json, *.out and gates both scopes
-make coverage-check   # re-check the last reports against .coverage-baseline.json and .coverage-workbench-baseline.json
+COVERAGE_TIMEOUT=90m make coverage-all  # allow time for the skeleton generator matrix
+make coverage-check                   # re-check existing reports against committed floors
 ```
